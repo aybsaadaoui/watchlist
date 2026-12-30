@@ -22,12 +22,15 @@ export async function search(q,key){
   return[]}
 export async function details(t,key){
   let c=null;
-  if(key){const type=t.kind=='series'?'series':'movie',near=j=>j&&(!t.year||Math.abs(n(j.Year)-t.year)<2),long=j=>n(na(j.Runtime)),fits=j=>type=='series'||!t.runtime||!long(j)||Math.abs(long(j)-t.runtime)<13,names=[...new Set([t.title,t.original].filter(Boolean).flatMap(x=>[x,plain(x)]))];
+  if(key){const type=t.kind=='series'?'series':'movie',near=j=>j&&(!t.year||Math.abs(n(j.Year)-t.year)<2),names=[...new Set([t.title,t.original].filter(Boolean).flatMap(x=>[x,plain(x)]))];
+    // several films share a name: the length and the score seen on the screenshot tell them apart
+    const seen=t.verified===false?null:t.rating,fits=j=>{const l=n(na(j.Runtime)),r=n(na(j.imdbRating));return type=='series'||(!t.runtime||!l||Math.abs(l-t.runtime)<13)&&(!seen||!r||Math.abs(r-seen)<.7)};
+    const y=t.year?{y:t.year}:{},hunt=async(x,exact)=>{let j=await omdb(key,{t:x,type,...y});if(j&&near(j)&&fits(j)&&(!exact||norm(j.Title)==norm(x)))return j;if(exact&&!j)return null;
+      if(t.year&&!exact){j=await omdb(key,{t:x,type});if(near(j)&&fits(j))return j}
+      for(const o of t.year?[y,{}]:[y]){const h=((await omdb(key,{s:x,type,...o}))?.Search||[]).filter(r=>norm(r.Title)==norm(x)&&near(r));if(!h.length)continue;if(h.length>1&&!t.runtime&&!seen)return null;for(const r of h.slice(0,4)){j=await omdb(key,{i:r.imdbID});if(j&&fits(j))return j}return null}return null};
     let j=t.imdb?await omdb(key,{i:t.imdb}):null,fix=false;
-    for(const x of names){if(j)break;j=await omdb(key,{t:x,type,...(t.year?{y:t.year}:{})});if(j&&!fits(j))j=null;if(j)break;
-      if(t.year){j=await omdb(key,{t:x,type});if(!near(j)||!fits(j))j=null}if(j)break;
-      const s=await omdb(key,{s:x,type}),h=(s?.Search||[]).filter(r=>norm(r.Title)==norm(x)&&near(r));if(h.length==1){j=await omdb(key,{i:h[0].imdbID});if(j&&!fits(j))j=null}}
-    if(!j&&!t.imdb&&t.title&&t.year)for(const x of variants(t.title)){const r=await omdb(key,{t:x,type,y:t.year});if(r&&norm(r.Title)==norm(x)&&fits(r)){j=r;fix=true;break}}
+    for(const x of names){if(j)break;j=await hunt(x)}
+    if(!j&&!t.imdb&&t.title&&t.year)for(const x of variants(t.title)){j=await hunt(x,true);if(j){fix=true;break}}
     if(j)c={...card(j),fix}}
   const kind=c?.kind||t.kind,title=c?.title||t.title;
   if(kind=='series'&&title){

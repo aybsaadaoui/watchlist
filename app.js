@@ -1,4 +1,4 @@
-import{parse}from'./parse.mjs?v=2';import{details as info,search,merge,same,newId,norm}from'./lookup.mjs?v=2';
+import{parse}from'./parse.mjs?v=3';import{details as info,search,merge,same,newId,norm}from'./lookup.mjs?v=3';
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
