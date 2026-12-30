@@ -68,6 +68,13 @@ dialog::backdrop{background:#120105cc}
 .h1{display:flex;align-items:center;justify-content:space-between}.h1 button{background:none;padding-inline:8px;font-weight:600;color:var(--soft)}
 .note{background:var(--lift);border-radius:12px;padding:12px 16px;margin-bottom:12px;display:flex;gap:12px;align-items:center;justify-content:space-between}
 ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);border-radius:6px;padding:2px 6px;overflow-wrap:anywhere;font-size:14px}
+/* page of one series */
+#page .h1 button{padding-inline:0 12px}#page .hero{display:flex;gap:16px;margin-bottom:16px}#page .hero>:first-child:not(:last-child){flex:0 0 120px}#page .hero .art{border-radius:8px}#page h1{font-size:40px;padding:0 0 8px}
+.next{background:var(--paper);color:var(--dark);border-radius:14px;padding:16px;margin-top:16px;display:grid;gap:8px}.next button{background:var(--dark);color:var(--paper)}.next .hot{background:var(--hot);color:#250309}.clip{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}
+.sea{display:flex;gap:12px;align-items:center;border-top:1px solid #7a2c3a;padding:8px 0}.sea>:last-child{flex:none}.tog{flex:1;background:none;text-align:left;padding:6px 0;font-weight:400}.tog h3::after{content:"›";display:inline-block;margin-left:8px;transition:transform .15s}.tog[aria-expanded=true] h3::after{transform:rotate(90deg)}
+.eps{list-style:none;margin:0 0 12px;padding:0}.eps li{display:grid;grid-template-columns:44px minmax(0,1fr);gap:0 8px;align-items:center}.ept{background:none;text-align:left;font-weight:400;padding:8px 0;display:grid}.eps .sum{grid-column:2;padding-bottom:12px;font-size:15px;display:grid;gap:8px}.eps .sum img{width:100%;max-width:250px;border-radius:8px}
+.tick{background:none;padding:0;width:44px;display:grid;place-items:center}.tick::before{content:"";width:28px;height:28px;border:2px solid var(--soft);border-radius:50%;display:grid;place-items:center;font-weight:700;line-height:1}.tick[aria-pressed=true]::before{content:"✓";background:var(--hot);border-color:var(--hot);color:#250309}.tick:disabled{opacity:.3}
+[data-open]{cursor:pointer}@media(prefers-reduced-motion:reduce){.tog h3::after{transition:none}}
 </style></head><body>
 <main>
 <section id="movies">
@@ -87,6 +94,7 @@ ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);
  <p class="soft small" id="sNote" role="status" style="margin:12px 0"></p>
  <div id="shows"></div><button id="refresh" style="margin-top:20px">Sync with MyEpisodes now</button>
 </section>
+<section id="page" hidden></section>
 </main>
 <nav class="bar"><button id="tM" aria-pressed="true">Movies</button><button id="add" class="hot">Add</button><button id="tS" aria-pressed="false">Series</button></nav>
 <dialog id="a" aria-label="Add to your list"><div class="pad">
@@ -100,4 +108,4 @@ ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);
 <dialog id="d" aria-label="Details"><div class="pad" id="dB"></div></dialog>
 <dialog id="c" aria-label="Settings"><div class="pad" id="cB"></div></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
-<script type="module" src="app.js?v=5"></script></body></html>
+<script type="module" src="app.js?v=6"></script></body></html>

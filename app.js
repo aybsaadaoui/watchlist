@@ -1,4 +1,4 @@
-import{parse}from'./parse.mjs?v=5';import{details as info,search,merge,same,newId,norm}from'./lookup.mjs?v=5';
+import{parse}from'./parse.mjs?v=6';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=6';
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
@@ -30,7 +30,7 @@ async function load(){if(!conf)return;if(sending)await sending;const n=sent;try{
   if(!Object.keys(pics).length){pics=await gh('/contents/posters.json',{},1).catch(()=>({}));K('pics',pics);draw()}flush()}
  catch(e){failed=e.status==401?'Your GitHub token has stopped working. Add a new one in Settings.':e.status==404?'Your list can’t be found. Check the repository name and the token in Settings.':e.status==403?'GitHub refused this token. Check it in Settings.':'You’re offline. This is your list as last loaded.';if(!ready)draw();else toast(failed)}}
 function shows(j){feed=j.shows;synced=j.synced;K('shows',j);$('sNote').textContent='Synced with MyEpisodes on '+new Date(synced).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.'}
-async function save(t){if(!conf){settings();return false}const{id,...body}=t.feed?{id:t.id,kind:'series',title:t.title,at:t.at||0,hidden:!!t.hidden}:t;queue('t',id,JSON.parse(JSON.stringify(body)));return true}
+async function save(t){if(!conf){settings();return false}const{id,...body}=t.feed?{id:t.id,kind:'series',title:t.title,hidden:!!t.hidden,...(t.at?{at:t.at}:{}),w:Object.fromEntries(Object.entries(t.w||{}).filter(([k,v])=>t.ack?.[k]!==v))}:t;queue('t',id,JSON.parse(JSON.stringify(body)));return true}
 async function del(t){if(t.feed){const o=list?.titles[t.src];if(await save({...t,hidden:true})){if(o)queue('t',t.src,null);toast('Hidden '+t.title,()=>{save({...t,hidden:false});if(o)queue('t',t.src,o)})}return}if(!conf)return settings();queue('t',t.id,null);toast('Deleted '+t.title,()=>save(t))}
 const find=t=>all.find(x=>same(x,t));
 async function seen(t){const old={...t},n={...t,status:t.status=='watched'?'want':'watched',watchedAt:t.status=='watched'?null:Date.now()};if(await save(n))toast(n.status=='watched'?'Marked '+t.title+' as watched':t.title+' is back on your list',()=>save(old))}
@@ -50,29 +50,80 @@ function drawWall(){
  $('count').textContent=l.length+(l.length==1?' movie':' movies');
  const r=l.filter(t=>!q||norm([t.title,t.original,...(t.genres||[])].join('')).includes(q)).sort(so=='runtime'?(a,b)=>(a.runtime||999)-(b.runtime||999):so=='added'?(a,b)=>(b.added||0)-(a.added||0):best);
  $('wall').innerHTML=r.map(t=>`<button class="card" data-open="${esc(t.id)}">${art(t)}<b><span>${rate(t)}</span><span class="soft" style="font-weight:400">${hm(t.runtime)}</span></b><span class="t">${esc(t.title)}</span><span class="soft">${esc(t.where)}</span></button>`).join('')||(ready?`<p class="soft" style="grid-column:1/-1">${q?'No match.':view=='seen'?'Nothing marked as watched yet.':'Your list is empty.'}</p>`:'')}
-/* series: feed shows come from myepisodes.json, and only the position reached here is saved */
+/* series. shows.json says what MyEpisodes has; a tick made here waits in w:{"2-5":time} (minus the time: not watched) until the robot has confirmed it (ack) */
 const has=t=>!!pic(t),pos=(a,b)=>a*10000+b,pad=n=>String(n).padStart(2,'0');
-function mix(){const m=new Map(docs.map(d=>[d.id,d])),f=feed.map(x=>{const d=m.get(x.id),had=m.has(x.src),o=m.get(x.src)||{};m.delete(x.id);m.delete(x.src);return{rating:o.rating,verified:o.verified,where:o.where,summary:o.summary,genres:o.genres,year:o.year,...x,poster:x.poster||o.poster,kind:'series',feed:true,at:d?.at||0,hidden:!!d?.hidden&&!had}}).filter(x=>!x.hidden);all=[...m.values()].filter(d=>!d.id.startsWith('me-')).concat(f)}
+function mix(){const m=new Map(docs.map(d=>[d.id,d])),f=feed.map(x=>{const d=m.get(x.id),had=m.has(x.src),o=m.get(x.src)||{};m.delete(x.id);m.delete(x.src);return{rating:o.rating,verified:o.verified,where:o.where,summary:o.summary,genres:o.genres,year:o.year,...x,poster:x.poster||o.poster,kind:'series',feed:true,at:d?.at||0,w:d?.w||{},hidden:!!d?.hidden&&!had}}).filter(x=>!x.hidden);all=[...m.values()].filter(d=>!d.id.startsWith('me-')).concat(f)}
 const tot=t=>t.feed?t.total:(t.seasons||[]).reduce((a,b)=>a+b,0);
-const left=t=>t.eps.filter(e=>pos(e[0],e[1])>=t.at);
-function done(t){if(t.feed)return Math.min(t.total,t.watched+t.eps.length-left(t).length);const s=t.seasons||[];let n=(t.e||1)-1;for(let i=0;i<(t.s||1)-1;i++)n+=s[i]||0;return n}
+const own=(t,s,e)=>{const v=t.w?.[s+'-'+e];return v&&t.ack?.[s+'-'+e]!==v?v:0};   // a tick the robot hasn't confirmed yet
+const base=t=>t.last?pos(...t.last):t.eps[0]?pos(t.eps[0][0],t.eps[0][1])-1:1e9;
+const early=t=>t.at&&t.at!==t.atAck&&!Object.keys(t.w).length?t.at:0;             // position saved by an older version
+const setOf=t=>t.$set||=(()=>{const o=new Set;for(const[s,r]of Object.entries(t.seen||{}))for(const p of String(r).split(',')){const[a,b]=p.split('-').map(Number);for(let i=a;i<=(b||a);i++)o.add(pos(+s,i))}return o})();
+function isSeen(t,s,e){const p=pos(s,e);if(!t.feed)return p<pos(t.s||1,t.e||1);const m=own(t,s,e);if(m)return m>0;return(t.seen?setOf(t).has(p):p<=base(t))||p>base(t)&&p<early(t)}
+const marks=t=>Object.keys(t.w).filter(k=>own(t,...k.split('-'))).map(k=>[...k.split('-').map(Number),t.w[k]>0]);
+// what's next: the episodes after the last one watched
+function top(t){let m=t.seen?0:base(t),b=base(t);if(t.seen)for(const p of setOf(t))if(p<=b&&p>m&&isSeen(t,Math.floor(p/10000),p%10000))m=p;for(const[s,e,on]of marks(t))if(on)m=Math.max(m,pos(s,e));else if(!t.seen&&pos(s,e)<=m)m=pos(s,e)-1;return Math.max(m,early(t)-1)}
+const left=t=>t.$left||=(()=>{const m=top(t),l=new Map(t.eps.map(e=>[pos(e[0],e[1]),e]));for(const[s,e,on]of marks(t))if(!on&&!l.has(pos(s,e)))l.set(pos(s,e),[s,e,'']);return[...l].filter(([p,e])=>p>m&&!isSeen(t,e[0],e[1])).sort((a,b)=>a[0]-b[0]).map(x=>x[1])})();
+function done(t){if(t.feed){let n=t.watched;for(const[s,e,on]of marks(t)){const h=t.seen?setOf(t).has(pos(s,e)):pos(s,e)<=base(t);if(on&&!h)n++;if(!on&&h)n--}if(early(t))n+=t.eps.filter(e=>pos(e[0],e[1])<t.at).length;return Math.max(0,Math.min(t.total,n))}const s=t.seasons||[];let n=(t.e||1)-1;for(let i=0;i<(t.s||1)-1;i++)n+=s[i]||0;return n}
 function nx(t){if(t.feed){const e=left(t)[0];return e?{s:e[0],e:e[1],air:e[2]}:null}return tot(t)&&done(t)>=tot(t)?null:{s:t.s||1,e:t.e||1,air:''}}
-const code=t=>{const n=nx(t);return n?`S${pad(n.s)}E${pad(n.e)}`:'the end'};
-async function step(t){const n=nx(t),c=code(t),old={...t};if(!n)return;let x;
- if(t.feed)x={...t,at:pos(n.s,n.e)+1};else{x={...t,s:n.s,e:n.e+1};const k=(t.seasons||[])[n.s-1];if(k&&x.e>k&&t.seasons.length>n.s){x.s++;x.e=1}}
- if(await save(x))toast(`${t.title} ${c} watched`,()=>save(old))}
-function drawShows(){
+const name=(s,e)=>`S${pad(s)}E${pad(e)}`,code=t=>{const n=nx(t);return n?name(n.s,n.e):'the end'};
+// tick or untick episodes [[season,episode],…]
+async function tick(t,l,on,what){
+ if(!l.length)return;let ok;const old={...t};
+ if(t.feed){const now=Date.now(),w={...t.w};if(early(t))for(const e of t.eps)if(pos(e[0],e[1])<t.at)w[e[0]+'-'+e[1]]=now;for(const[s,e]of l)w[s+'-'+e]=on?now:-now;ok=await save({...t,w,at:0})}
+ else{let[s,e]=on?l.at(-1):l[0];if(on){const k=(t.seasons||[])[s-1];if(k&&e>=k&&t.seasons.length>s){s++;e=1}else e++}ok=await save({...t,s,e})}
+ if(ok&&what)toast(what,()=>{const u=all.find(x=>x.id==t.id);if(!u)return;keep(null,()=>t.feed?tick(u,l,!on):save(old))})}
+const step=t=>{const n=nx(t);return n&&tick(t,[[n.s,n.e]],true,`${t.title} ${code(t)} watched`)};
+const aired=(t,s)=>{const now=today(),v=pg&&cur()===t&&pg.tv;return v?v.eps.filter(e=>e.s==s&&e.air&&e.air<=now).map(e=>[e.s,e.n]):t.feed?left(t).filter(e=>e[0]==s&&!(e[2]>now)):Array.from({length:(t.seasons||[])[s-1]||0},(_,i)=>[+s,i+1])};
+function season(t,s){const l=aired(t,s),todo=l.filter(e=>!isSeen(t,e[0],e[1])),on=todo.length>0;return tick(t,on?todo:l,on,`${t.title} season ${s} ${on?'watched':'not watched'}`)}
+// whatever was tapped stays under the finger while the screen is redrawn
+function keep(sel,f){const at=()=>sel&&document.querySelector(sel)?.getBoundingClientRect().top,a=at(),y=scrollY;f();const b=at();if(a!=null&&b!=null&&Math.abs(b-a)>1)scrollBy(0,b-a);else if(b==null&&scrollY!=y)scrollTo(0,y)}
+let order=null,touched=false;   // the list keeps its order while episodes are ticked, and is sorted again on the next visit
+function drawShows(sort){
  const now=today(),q=norm($('sq').value),l=all.filter(t=>t.kind=='series'&&(!q||norm(t.title).includes(q))).map(t=>({t,n:nx(t)}));
- const by=(a,b)=>(b.n.air||'9').localeCompare(a.n.air||'9')||a.t.title.localeCompare(b.t.title);
- const go=l.filter(x=>x.n&&!(x.n.air>now)).sort(by),soon=l.filter(x=>x.n&&x.n.air>now).sort((a,b)=>-by(a,b)),end=l.filter(x=>!x.n).sort((a,b)=>a.t.title.localeCompare(b.t.title));
- const row=({t,n},s)=>{const T=tot(t),D=Math.min(done(t),T),k=t.feed?left(t).filter(e=>!(e[2]>now)).length:0;
- return`<div class="show ${has(t)?'':'bare'}">${has(t)?`<div data-open="${esc(t.id)}">${art(t)}</div>`:''}<div class="in"><h3>${esc(t.title)}</h3><p>${s?`<b>${code(t)}</b> airs ${esc(day(n.air))}`:`Next up: <b>${code(t)}</b>`}${k>1?` <span class="soft">${k} episodes to watch</span>`:''}${t.rating?` <span class="soft">IMDb ${rate(t)}</span>`:''}</p>${T?`<div class="prog" role="img" aria-label="${D} of ${T} episodes watched"><i style="width:${D/T*100}%"></i></div>`:''}${t.nextAir&&t.nextAir>=now?`<p class="small">New episode ${esc(day(t.nextAir))}</p>`:''}<div class="row">${s?'':`<button class="hot" data-step="${esc(t.id)}">Watched ${code(t)}</button>`}<button data-open="${esc(t.id)}">Details</button></div></div></div>`};
- const was=$('shows').querySelector('details')?.open;
- $('shows').innerHTML=(soon.length?`<h2 style="margin:20px 0 12px">Coming soon</h2>${soon.map(x=>row(x,1)).join('')}`:'')+(go.length?`<h2 style="margin:28px 0 12px">${go.length} to watch</h2>${go.map(x=>row(x)).join('')}`:'')+(end.length?`<details ${was||q?'open':''}><summary>${end.length} up to date or finished</summary><ul class="end">${end.map(({t})=>`<li><button data-open="${esc(t.id)}">${esc(t.title)}</button></li>`).join('')}</ul></details>`:'')||`<p class="soft">${!ready?failed||'Loading…':q?'No match.':'No series yet. Add one with the button below.'}</p>`;
+ const by=(a,b)=>(b.n.air||'9').localeCompare(a.n.air||'9')||a.t.title.localeCompare(b.t.title),ids=l=>l.map(x=>x.t.id);
+ let go=l.filter(x=>x.n&&!(x.n.air>now)).sort(by),soon=l.filter(x=>x.n&&x.n.air>now).sort((a,b)=>-by(a,b)),end=l.filter(x=>!x.n).sort((a,b)=>a.t.title.localeCompare(b.t.title));
+ if(sort||!touched||!order)order=l.length?{go:ids(go),soon:ids(soon),end:ids(end)}:null;
+ else{const place=x=>['go','soon','end'].find(k=>order[k].includes(x.t.id)||x.t.src&&order[k].includes(x.t.src)),rank=(k,x)=>{const i=order[k].indexOf(x.t.id);return i<0?order[k].indexOf(x.t.src):i},put=(k,own)=>[...own.filter(x=>!place(x)),...l.filter(x=>place(x)==k).sort((a,b)=>rank(k,a)-rank(k,b))];[go,soon,end]=[put('go',go),put('soon',soon),put('end',end)]}
+ const row=({t,n})=>{const T=tot(t),D=Math.min(done(t),T),later=n&&n.air>now,L=t.feed?left(t).filter(e=>!(e[2]>now)):[],k=L.length,s=n?L.filter(e=>e[0]==n.s).length:0,id=esc(t.id);
+ return`<div class="show ${has(t)?'':'bare'}">${has(t)?`<div data-open="${id}">${art(t)}</div>`:''}<div class="in"><h3 data-open="${id}">${esc(t.title)}</h3><p>${!n?'<b>Up to date</b>':later?`<b>${code(t)}</b> airs ${esc(day(n.air))}`:`Next up: <b>${code(t)}</b>`}${k>1?` <span class="soft">${k} episodes to watch</span>`:''}${t.rating?` <span class="soft">IMDb ${rate(t)}</span>`:''}</p>${T?`<div class="prog" role="img" aria-label="${D} of ${T} episodes watched"><i style="width:${D/T*100}%"></i></div>`:''}${t.nextAir&&t.nextAir>=now?`<p class="small">New episode ${esc(day(t.nextAir))}</p>`:''}<div class="row">${!n||later?'':`<button class="hot" data-step="${id}">Watched ${code(t)}</button>`}${!later&&s>1?`<button data-season="${id}">Whole season ${n.s}</button>`:''}<button data-open="${id}">Episodes</button></div></div></div>`};
+ const was=$('shows').querySelector('details')?.open,todo=go.filter(x=>x.n&&!(x.n.air>now)).length;
+ $('shows').innerHTML=(soon.length?`<h2 style="margin:20px 0 12px">Coming soon</h2>${soon.map(row).join('')}`:'')+(go.length?`<h2 style="margin:28px 0 12px">${todo} to watch</h2>${go.map(row).join('')}`:'')+(end.length?`<details ${was||q?'open':''}><summary>${end.length} up to date or finished</summary><ul class="end">${end.map(({t})=>`<li><button data-open="${esc(t.id)}">${esc(t.title)}</button></li>`).join('')}</ul></details>`:'')||`<p class="soft">${!ready?failed||'Loading…':q?'No match.':'No series yet. Add one with the button below.'}</p>`;
  $('refresh').hidden=!conf}
+
+/* the page of one series: details and episodes from TVmaze, kept on the phone for next time */
+let pg=null;const cur=()=>pg&&all.find(t=>t.id==pg.id||t.src&&t.src==pg.id);
+const plainText=h=>new DOMParser().parseFromString(h||'','text/html').body.textContent.trim();
+function openShow(t){for(const d of document.querySelectorAll('dialog[open]'))d.close();const y=tab=='s'?scrollY:0;if(tab!='s')go('s');pg={id:t.id,open:new Set,text:new Set,tv:null,msg:'Loading the episodes…',y};history.pushState({show:t.id},'');drawPage();scrollTo(0,0);tvLoad(t,pg)}
+function closeShow(){if(!pg)return;const y=pg.y;pg=null;drawPage();drawShows();scrollTo(0,y)}
+async function tvLoad(t,me){
+ const box=await(globalThis.caches?.open('tvmaze')||Promise.reject()).catch(()=>null),slot='/tv/'+t.id,show=v=>{if(pg!=me)return;const first=!me.tv;me.tv=v;if(first){const u=cur()||t,n=nx(u);me.open.add(n?n.s:v.eps.at(-1)?.s)}drawPage()};
+ const c=await box?.match(slot).then(r=>r?.json()).catch(()=>null);if(c){show(c);if(Date.now()-c.at<432e5&&(c.score||!key()))return}
+ try{let id=t.tv;
+  if(!id){const m=t.title.match(/^(.*?)\s*\(((?:19|20)\d\d)\)$/),nm=m?m[1]:t.title,y=m?+m[2]:t.year,h=(await(await fetch('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(nm))).json()).map(x=>x.show).filter(s=>norm(s.name)==norm(nm));id=(h.find(s=>y&&parseInt(s.premiered)==y)||(!y||h.length==1)&&h[0])?.id}
+  if(!id)throw new Error('none');
+  const r=await fetch(`https://api.tvmaze.com/shows/${+id}?embed=episodes`);if(!r.ok)throw new Error(r.status);const j=await r.json(),pick=o=>o?.image?.medium||'';
+  const v={at:Date.now(),year:parseInt(j.premiered)||null,end:parseInt(j.ended)||null,on:j.status=='Running',net:j.network?.name||j.webChannel?.name||'',genres:j.genres||[],stars:j.rating?.average||null,imdb:j.externals?.imdb||'',run:j.averageRuntime||j.runtime||null,sum:plainText(j.summary),img:pick(j),score:c?.score||null,
+   eps:(j._embedded?.episodes||[]).filter(e=>e.number).map(e=>({s:e.season,n:e.number,name:e.name||'',air:e.airdate||'',run:e.runtime||null,sum:plainText(e.summary),img:pick(e)}))};
+  show(v);if(v.imdb&&key())try{v.score=await score(v.imdb,key());show(v)}catch{}
+  await box?.put(slot,new Response(JSON.stringify(v)))}
+ catch(e){if(pg==me&&!me.tv){me.msg=e.message=='none'?'TVmaze has no episode list for this title.':'The episode list can’t be loaded. Check your connection.';drawPage()}}}
+function drawPage(){
+ $('page').hidden=!pg;$('series').hidden=tab!='s'||!!pg;if(!pg)return;const t=cur();if(!t){$('page').innerHTML='<div class="h1"><button data-back>‹ Series</button></div>';return}
+ const v=pg.tv,now=today(),n=nx(t),T=tot(t),D=Math.min(done(t),T),eps=v?.eps.length?v.eps:t.feed?t.eps.map(e=>({s:e[0],n:e[1],name:'',air:e[2],sum:''})):[],id=esc(t.id);
+ const ne=n&&eps.find(e=>e.s==n.s&&e.n==n.e),na=n?.air||ne?.air||'',later=na>now,more=n&&!later?aired(t,n.s).filter(e=>!isSeen(t,e[0],e[1])).length:0,img=pic(t)||(/^https:\/\/static\.tvmaze\.com\/[^"<>\s]+$/.test(v?.img||'')?v.img:'');
+ const facts=[v?.year?v.year+(v.on?'–':v.end&&v.end!=v.year?'–'+v.end:''):t.year,v?.net||t.where,v?.run?v.run+' min':''].filter(Boolean).join(', '),stars=[v?.score||t.rating?'IMDb '+(v?.score||t.rating).toFixed(1):'',v?.stars?'TVmaze '+v.stars.toFixed(1):''].filter(Boolean).join(', ');
+ const ep=e=>{const k=e.s+'-'+e.n,on=isSeen(t,e.s,e.n),wait=!e.air||e.air>now,open=pg.text.has(k);return`<li><button class="tick" data-ep="${k}" aria-pressed="${on}" aria-label="${name(e.s,e.n)} watched" ${wait&&!on?'disabled':''}></button><button class="ept" data-txt="${k}" aria-expanded="${open}"><b>${e.n}. ${esc(e.name||'Episode '+e.n)}</b><span class="small soft">${e.air?esc((wait?'Airs ':'')+day(e.air)):'No date yet'}${e.run?', '+esc(e.run)+' min':''}</span></button>${open?`<div class="sum">${/^https:\/\/static\.tvmaze\.com\/[^"<>\s]+$/.test(e.img||'')?`<img src="${e.img}" alt="" loading="lazy">`:''}<p>${esc(e.sum||'No description yet.')}</p></div>`:''}</li>`};
+ const block=s=>{const l=eps.filter(e=>e.s==s),a=l.filter(e=>e.air&&e.air<=now),w=l.filter(e=>isSeen(t,e.s,e.n)).length,open=pg.open.has(s),all=a.length&&a.every(e=>isSeen(t,e.s,e.n));return`<div class="sea"><button class="tog" data-sea="${s}" aria-expanded="${open}"><h3>Season ${s}</h3><span class="small soft">${w} of ${l.length} watched</span></button><button data-all="${s}" ${a.length?'':'disabled'}>${all?'Unmark all':'Mark all'}</button></div>${open?`<ul class="eps">${l.map(ep).join('')}</ul>`:''}`};
+ $('page').innerHTML=`<div class="h1"><button data-back>‹ Series</button></div><div class="hero">${img?`<div><img class="art" src="${img}" alt=""></div>`:''}<div><h1>${esc(t.title)}</h1><p>${esc(facts)}</p><p class="soft">${esc((v?.genres.length?v.genres:t.genres||[]).join(', '))}</p>${stars?`<p><b>${esc(stars)}</b></p>`:''}</div></div>
+ ${T?`<div class="prog" role="img" aria-label="${D} of ${T} episodes watched"><i style="width:${D/T*100}%"></i></div><p class="small soft" style="margin-top:6px">${D} of ${T} episodes watched</p>`:''}
+ <div class="next">${n?`<p class="small">${later?'Airs '+esc(day(na)):'Next up'}</p><h2>${name(n.s,n.e)}${ne?.name?' '+esc(ne.name):''}</h2>${ne?.sum?`<p class="clip">${esc(ne.sum)}</p>`:''}${later?'':`<div class="row"><button class="hot" data-pstep>Watched</button>${more>1?`<button data-all="${n.s}" data-n>Whole season ${n.s}</button>`:''}</div>`}`:`<h2>${v&&!v.on&&v.end?'Finished':'Up to date'}</h2><p>You’ve watched everything that has aired.</p>`}</div>
+ ${v?.sum||t.summary?`<p style="margin:16px 0">${esc(v?.sum||t.summary)}</p>`:''}
+ ${t.feed?'':'<p class="small soft" style="margin:12px 0">Not linked to MyEpisodes yet, so ticking an episode also ticks the ones before it.</p>'}
+ ${v?.eps.length?'':`<p class="soft" role="status">${esc(v?'TVmaze has no episode list for this title.':pg.msg)}</p>`}${[...new Set(eps.map(e=>e.s))].map(block).join('')}
+ <div class="row" style="margin-top:24px"><a class="btn" href="${imdb({...t,imdb:t.imdb||v?.imdb})}" target="_blank" rel="noopener">Open on IMDb</a>${t.feed?'':'<button data-edit>Edit or fix</button>'}<button data-hide>${t.feed?'Hide show':'Delete'}</button></div>`}
 function drawInbox(){const l=list?.inbox||[],n=lost().length;$('inbox').innerHTML=(n&&key()?`<div class="note"><span class="small">${n==1?'1 title wasn’t':n+' titles weren’t'} found on IMDb.</span><button class="hot" data-fixall style="flex:none">Fix</button></div>`:'')+l.map(x=>`<div class="note"><span class="small">${x.why=='low'?`<b>${esc(x.item.title)}</b> is rated ${esc(x.item.rating)}, below your minimum.`:`No title found in what you shared: “${esc((x.text||'').slice(0,60))}”`}</span><span style="display:flex;gap:6px;flex:none">${x.why=='low'?`<button class="hot" data-keep="${esc(x.id)}">Add</button>`:`<button class="hot" data-find="${esc(x.id)}">Find it</button>`}<button data-drop="${esc(x.id)}">Dismiss</button></span></div>`).join('')}
-function draw(){drawInbox();const w=ms().filter(t=>t.status!='watched');opts($('fWhere'),[...new Set(w.map(t=>t.where).filter(Boolean))].sort(),'Service');opts($('fGenre'),[...new Set(w.flatMap(t=>t.genres||[]))].sort(),'Genre');drawPick();drawWall();drawShows()}
-function go(t){tab=t;$('movies').hidden=t!='m';$('series').hidden=t!='s';$('tM').setAttribute('aria-pressed',t=='m');$('tS').setAttribute('aria-pressed',t=='s');scrollTo(0,0)}
+function draw(){drawInbox();const w=ms().filter(t=>t.status!='watched');opts($('fWhere'),[...new Set(w.map(t=>t.where).filter(Boolean))].sort(),'Service');opts($('fGenre'),[...new Set(w.flatMap(t=>t.genres||[]))].sort(),'Genre');drawPick();drawWall();drawShows();drawPage()}
+function go(t){tab=t;pg=null;touched=false;$('movies').hidden=t!='m';drawPage();drawShows(true);$('tM').setAttribute('aria-pressed',t=='m');$('tS').setAttribute('aria-pressed',t=='s');scrollTo(0,0)}
 
 /* details */
 function details(t,edit){
@@ -135,7 +186,7 @@ async function readText(f){const w=await ocr(),b=await createImageBitmap(f),c=do
 const say=m=>$('st').textContent=m;
 let shots=[];
 function result(t,note,acts=[],img){const e=document.createElement('div'),set=(t,note,acts=[])=>{e.innerHTML=`<div>${img&&!pic(t)?`<img class="art" src="${img}" alt="">`:art(t)}</div><div><b>${esc(t.title)}</b><br><span class="small soft">${esc(note)}</span></div><div class="acts"></div>`;for(const[l,f]of acts){const b=document.createElement('button');b.textContent=l;b.onclick=()=>f(set,b);e.lastChild.append(b)}};set(t,note,acts);$('res').append(e)}
-const change=id=>['Change',()=>{const t=all.find(x=>x.id==id);t?details(t):toast('It’s no longer on your list')}];
+const change=id=>['Change',()=>{const t=all.find(x=>x.id==id||x.src==id);t?t.feed?openShow(t):details(t):toast('It’s no longer on your list')}];
 const anyway=x=>['Add anyway',async(set,b)=>{b.disabled=true;const id=await store(x);if(id)set(x,'Added',[change(id)]);else b.disabled=false}];
 const findIt=(t,img)=>['Find it',set=>fix((t.id&&all.find(x=>x.id==t.id))||t,{img,done:(x,id)=>set(x,x.rating?'Added, IMDb '+x.rating:'Added',[change(id)]),drop:()=>set(t,'Not added')})];
 async function store(t){const n={...t,id:newId(t,i=>all.some(x=>x.id==i)),where:t.where||'',status:'want',added:Date.now()};delete n.fix;if(n.kind=='series'){n.s=n.s||1;n.e=n.e||1}return await save(n)&&n.id}
@@ -181,7 +232,13 @@ function settings(){
 
 /* events */
 document.addEventListener('click',e=>{const g=k=>e.target.closest(`[data-${k}]`),by=k=>all.find(t=>t.id==g(k).dataset[k]);
- if(g('set'))settings();else if(g('copy'))navigator.clipboard?.writeText(g('copy').dataset.copy).then(()=>toast('Copied'));else if(g('copytoken'))navigator.clipboard?.writeText('Bearer '+conf.token).then(()=>toast('Copied. Paste it in the shortcut only.'));else if(g('drop'))queue('i',g('drop').dataset.drop,1);else if(g('keep')){const x=list.inbox.find(i=>i.id==g('keep').dataset.keep);if(x){if(!find(x.item))store(x.item);queue('i',x.id,1);toast('Added '+x.item.title)}}else if(g('fixall'))fixAll();else if(g('find')){const x=list.inbox.find(i=>i.id==g('find').dataset.find);if(x)fix({title:''},{text:x.text,done:()=>queue('i',x.id,1),drop:()=>queue('i',x.id,1)})}else if(g('x'))e.target.closest('dialog').close();else if(g('add'))openAdd();else if(g('next')){skip++;drawPick()}else if(g('seen')){const t=by('seen');if(t)seen(t)}else if(g('step')){const t=by('step');if(t)step(t)}else if(g('open')){const t=by('open');if(t)details(t,false)}});
+ if(g('set'))settings();else if(g('copy'))navigator.clipboard?.writeText(g('copy').dataset.copy).then(()=>toast('Copied'));else if(g('copytoken'))navigator.clipboard?.writeText('Bearer '+conf.token).then(()=>toast('Copied. Paste it in the shortcut only.'));else if(g('drop'))queue('i',g('drop').dataset.drop,1);else if(g('keep')){const x=list.inbox.find(i=>i.id==g('keep').dataset.keep);if(x){if(!find(x.item))store(x.item);queue('i',x.id,1);toast('Added '+x.item.title)}}else if(g('fixall'))fixAll();else if(g('find')){const x=list.inbox.find(i=>i.id==g('find').dataset.find);if(x)fix({title:''},{text:x.text,done:()=>queue('i',x.id,1),drop:()=>queue('i',x.id,1)})}else if(g('x'))e.target.closest('dialog').close();else if(g('add'))openAdd();else if(g('next')){skip++;drawPick()}else if(g('seen')){const t=by('seen');if(t)seen(t)}else if(g('step')||g('season')){const k=g('step')?'step':'season',t=by(k);if(t){touched=true;keep(`[data-open="${CSS.escape(t.id)}"]`,()=>k=='step'?step(t):season(t,nx(t).s))}}else if(g('open')){const t=by('open');if(t)t.kind=='series'?openShow(t):details(t,false)}
+ else if(g('back'))history.state?.show?history.back():closeShow();else if(pg&&cur()){const t=cur(),flip=(o,k)=>o.has(k)?o.delete(k):o.add(k),d=k=>g(k).dataset[k];
+  if(g('sea')){flip(pg.open,+d('sea'));keep(`[data-sea="${+d('sea')}"]`,drawPage)}else if(g('txt')){flip(pg.text,d('txt'));keep(`[data-txt="${d('txt')}"]`,drawPage)}
+  else if(g('ep')){const k=d('ep'),[s,e]=k.split('-').map(Number),on=!isSeen(t,s,e);touched=true;keep(`[data-ep="${k}"]`,()=>tick(t,[[s,e]],on,`${name(s,e)} ${on?'watched':'not watched'}`))}
+  else if(g('all')){const s=+d('all');touched=true;keep(g('all').dataset.n!=null?'[data-pstep]':`[data-sea="${s}"]`,()=>season(t,s))}else if(g('pstep')){touched=true;keep('[data-pstep]',()=>step(t))}
+  else if(g('edit'))details(t,false);else if(g('hide')){history.back();del(t)}}});
+addEventListener('popstate',closeShow);
 function openAdd(){if(!conf)return settings();$('min').value=String(list?.settings?.min??6);if(!busy){say('');$('res').innerHTML=''}$('a').showModal()}
 $('add').onclick=()=>openAdd();$('sq').oninput=drawShows;$('tM').onclick=()=>go('m');$('tS').onclick=()=>go('s');
 $('files').onchange=e=>{const f=[...e.target.files];if(f.length)run(f,'')};
@@ -196,5 +253,5 @@ $('min').onchange=e=>queue('s','min',+e.target.value,true);
 pics=J('pics',{});if(list)list=apply(list);const s0=J('shows',null);if(s0)shows(s0);
 if(!conf)failed='Connect your list to get started.';if(list&&conf)use();else draw();
 if(conf)load();else settings();
-let last=Date.now();document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else if(Date.now()-last>60000){last=Date.now();load()}});addEventListener('online',load);
+let last=Date.now();document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else if(Date.now()-last>60000){last=Date.now();if(!pg)touched=false;load()}});addEventListener('online',load);
 if('serviceWorker'in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
