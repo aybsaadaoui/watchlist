@@ -47,4 +47,5 @@ export function merge(t,c,fresh){if(!c)return t;const o={...t};if(!o.title||c.fi
   if(o.kind=='series'&&c.seasons){o.seasons=c.seasons;o.nextAir=c.nextAir;if(c.tv)o.tv=c.tv}return o}
 export async function score(imdb,key){const j=await omdb(key,{i:imdb});return j?n(na(j.imdbRating)):null}
 export function same(a,b){if(a.kind!=b.kind)return false;if(a.imdb&&a.imdb==b.imdb)return true;const k=[norm(a.title),norm(a.original)].filter(Boolean);return[norm(b.title),norm(b.original)].some(x=>x&&k.includes(x))&&(a.kind=='series'||!a.year||!b.year||Math.abs(a.year-b.year)<2)}
-export function newId(t,taken){const s=plain(t.title).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'title',i=s+(t.year?'-'+t.year:'');let r=i,k=2;while(taken(r))r=i+'-'+k++;return r}
+export function newId(t,taken){const s=plain(t.title).toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,60)||'title',j=s+(t.year?'-'+t.year:''),i=/^me-/.test(j)?'film-'+j:j;   // me- is for MyEpisodes
+ let r=i,k=2;while(taken(r))r=i+'-'+k++;return r}
