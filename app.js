@@ -1,0 +1,164 @@
+import{parse}from'./parse.mjs';import{details as info,merge,same,newId,norm}from'./lookup.mjs';
+
+const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
+const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
+const today=()=>{const d=new Date;return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const hm=m=>m?Math.floor(m/60)+'h'+String(m%60).padStart(2,'0'):'';
+const day=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})};
+let docs=[],feed=[],all=[],pics={},ready=false,failed='',view='want',skip=0,tab='m',busy=null,tT;
+const pic=t=>{const p=t.poster||'';return pics[t.id]&&p.startsWith('posters/')?pics[t.id]:pics[p.slice(8,-4)]||(/^https:\/\/(m\.media-amazon\.com|static\.tvmaze\.com)\/[^"<>\s]+$|^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p)?p:'')};
+const art=(t,c='')=>pic(t)?`<img class="art ${c}" src="${pic(t)}" alt="" loading="lazy">`:`<span class="art blank ${c}">${esc(t.title)}</span>`;
+const rate=t=>t.rating?(t.verified?'':'~')+t.rating.toFixed(1):'–';
+const ms=()=>all.filter(t=>t.kind=='movie');
+const best=(a,b)=>(b.rating||0)-(a.rating||0)||(b.added||0)-(a.added||0);
+function toast(m,undo){clearTimeout(tT);const e=$('toast'),b=e.lastChild;e.firstChild.textContent=m;b.hidden=!undo;b.onclick=()=>{e.hidden=true;undo()};e.hidden=false;tT=setTimeout(()=>e.hidden=true,6000)}
+/* storage: list.json in the private repository. Changes wait on this phone until GitHub has them */
+const J=(k,d)=>{try{return JSON.parse(localStorage.getItem('wl-'+k))??d}catch{return d}},K=(k,v)=>{try{localStorage.setItem('wl-'+k,JSON.stringify(v))}catch{}};
+let conf=J('conf',null),list=J('list',null),pend=J('pend',{t:{},s:{},i:{}}),synced='',timer,sending=null,sent=0,quiet=false;
+const b64=s=>{let o='';for(const x of new TextEncoder().encode(s))o+=String.fromCharCode(x);return btoa(o)},un64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt()));
+async function gh(path,o={},raw){const r=await fetch(`https://api.github.com/repos/${conf.repo}${path}`,{cache:'no-store',...o,headers:{Authorization:'Bearer '+conf.token,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json'}});if(!r.ok)throw Object.assign(new Error('GitHub '+r.status),{status:r.status});return r.status==204?null:r.json()}
+function apply(l){l.titles||={};l.settings||={};l.inbox=(l.inbox||[]).filter(x=>!pend.i[x.id]);for(const[k,v]of Object.entries(pend.t))v?l.titles[k]=v:delete l.titles[k];Object.assign(l.settings,pend.s);return l}
+function use(){if(!list)return;docs=Object.entries(list.titles).map(([id,d])=>({...d,id})).filter(d=>d.title||d.id.startsWith('me-'));ready=true;mix();draw()}
+function queue(kind,k,v,soon){pend[kind][k]=v;K('pend',pend);list=apply(list||{});K('list',list);use();clearTimeout(timer);timer=setTimeout(flush,soon?0:6500)}
+const waiting=()=>Object.values(pend).some(o=>Object.keys(o).length);
+function flush(){clearTimeout(timer);if(!conf||!waiting())return Promise.resolve();return sending||=send().then(ok=>{sending=null;quiet=!ok;if(waiting())timer=setTimeout(flush,ok?4000:60000)})}
+async function send(){for(let i=0;;i++)try{const j=await gh('/contents/list.json'),was=structuredClone(pend),l=apply(JSON.parse(un64(j.content))),series=Object.keys(was.t).some(k=>k.startsWith('me-')||was.t[k]?.kind=='series');
+  await gh('/contents/list.json',{method:'PUT',body:JSON.stringify({message:series?'app':'app [skip ci]',sha:j.sha,content:b64(JSON.stringify(l,null,1))})});
+  for(const g in was)for(const k in was[g])if(JSON.stringify(pend[g][k])==JSON.stringify(was[g][k]))delete pend[g][k];K('pend',pend);list=apply(l);K('list',list);sent++;if(series)setTimeout(load,90000);return true}
+ catch(e){if([409,422].includes(e.status)&&i<4){await new Promise(r=>setTimeout(r,700*(i+1)));continue}if(!quiet)toast(e.status==401?'Your GitHub token has stopped working. Add a new one in Settings.':'Saved on this phone. It will be sent when GitHub can be reached.');return false}}
+async function load(){if(!conf)return;if(sending)await sending;const n=sent;try{const[j,s]=await Promise.all([gh('/contents/list.json'),gh('/contents/shows.json',{},1).catch(e=>{if(e.status==404)return null;throw e})]);if(n!=sent)return load();failed='';list=apply(JSON.parse(un64(j.content)));K('list',list);if(s)shows(s);use();
+  if(!Object.keys(pics).length){pics=await gh('/contents/posters.json',{},1).catch(()=>({}));K('pics',pics);draw()}flush()}
+ catch(e){failed=e.status==401?'Your GitHub token has stopped working. Add a new one in Settings.':e.status==404?'Your list can’t be found. Check the repository name and the token in Settings.':e.status==403?'GitHub refused this token. Check it in Settings.':'You’re offline. This is your list as last loaded.';if(!ready)draw();else toast(failed)}}
+function shows(j){feed=j.shows;synced=j.synced;K('shows',j);$('sNote').textContent='Synced with MyEpisodes on '+new Date(synced).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.'}
+async function save(t){if(!conf){settings();return false}const{id,...body}=t.feed?{id:t.id,kind:'series',title:t.title,at:t.at||0,hidden:!!t.hidden}:t;queue('t',id,JSON.parse(JSON.stringify(body)));return true}
+async function del(t){if(t.feed){const o=list?.titles[t.src];if(await save({...t,hidden:true})){if(o)queue('t',t.src,null);toast('Hidden '+t.title,()=>{save({...t,hidden:false});if(o)queue('t',t.src,o)})}return}if(!conf)return settings();queue('t',t.id,null);toast('Deleted '+t.title,()=>save(t))}
+const find=t=>all.find(x=>same(x,t));
+async function seen(t){const old={...t},n={...t,status:t.status=='watched'?'want':'watched',watchedAt:t.status=='watched'?null:Date.now()};if(await save(n))toast(n.status=='watched'?'Marked '+t.title+' as watched':t.title+' is back on your list',()=>save(old))}
+
+/* movies */
+function opts(sel,vals,first){const v=sel.value;sel.innerHTML=`<option value="">${first}</option>`+vals.map(x=>`<option>${esc(x)}</option>`).join('');sel.value=vals.includes(v)?v:''}
+function drawPick(){
+ const want=ms().filter(t=>t.status!='watched');
+ if(!ready||!want.length){$('pick').innerHTML=!ready?`<div class="empty"><p>${failed||'Loading your list…'}</p></div>`:'<div class="empty"><h3>Nothing to watch yet</h3><p>Add your IMDb screenshots and the best one lands here.</p><button class="hot" data-add>Add screenshots</button></div>';return}
+ const mx=+$('fTime').value,w=$('fWhere').value,g=$('fGenre').value;
+ const c=want.filter(t=>(!mx||t.runtime&&t.runtime<=mx)&&(!w||t.where==w)&&(!g||(t.genres||[]).includes(g))).sort((a,b)=>!!b.where-!!a.where||best(a,b));
+ if(!c.length){$('pick').innerHTML='<div class="empty"><p>Nothing on your list fits all three. Loosen one of them.</p></div>';return}
+ const t=c[skip%c.length];
+ $('pick').innerHTML=`<div id="ticket"><div data-open="${esc(t.id)}">${art(t)}</div><div class="txt"><h2>${esc(t.title)}</h2><p class="big">${rate(t)}</p><p><b>${esc([hm(t.runtime),t.where||'No service noted'].filter(Boolean).join(', '))}</b></p><p class="sum">${esc(t.summary)}</p><div class="row"><button class="hot" data-seen="${esc(t.id)}">Watched</button>${c.length>1?'<button data-next>Another</button>':''}</div></div></div>`}
+function drawWall(){
+ const q=norm($('q').value),so=$('sort').value,l=ms().filter(t=>(t.status=='watched')==(view=='seen'));
+ $('count').textContent=l.length+(l.length==1?' movie':' movies');
+ const r=l.filter(t=>!q||norm([t.title,t.original,...(t.genres||[])].join('')).includes(q)).sort(so=='runtime'?(a,b)=>(a.runtime||999)-(b.runtime||999):so=='added'?(a,b)=>(b.added||0)-(a.added||0):best);
+ $('wall').innerHTML=r.map(t=>`<button class="card" data-open="${esc(t.id)}">${art(t)}<b><span>${rate(t)}</span><span class="soft" style="font-weight:400">${hm(t.runtime)}</span></b><span class="t">${esc(t.title)}</span><span class="soft">${esc(t.where)}</span></button>`).join('')||(ready?`<p class="soft" style="grid-column:1/-1">${q?'No match.':view=='seen'?'Nothing marked as watched yet.':'Your list is empty.'}</p>`:'')}
+/* series: feed shows come from myepisodes.json, and only the position reached here is saved */
+const has=t=>!!pic(t),pos=(a,b)=>a*10000+b,pad=n=>String(n).padStart(2,'0');
+function mix(){const m=new Map(docs.map(d=>[d.id,d])),f=feed.map(x=>{const d=m.get(x.id),had=m.has(x.src),o=m.get(x.src)||{};m.delete(x.id);m.delete(x.src);return{rating:o.rating,verified:o.verified,where:o.where,summary:o.summary,genres:o.genres,year:o.year,...x,poster:x.poster||o.poster,kind:'series',feed:true,at:d?.at||0,hidden:!!d?.hidden&&!had}}).filter(x=>!x.hidden);all=[...m.values()].filter(d=>!d.id.startsWith('me-')).concat(f)}
+const tot=t=>t.feed?t.total:(t.seasons||[]).reduce((a,b)=>a+b,0);
+const left=t=>t.eps.filter(e=>pos(e[0],e[1])>=t.at);
+function done(t){if(t.feed)return Math.min(t.total,t.watched+t.eps.length-left(t).length);const s=t.seasons||[];let n=(t.e||1)-1;for(let i=0;i<(t.s||1)-1;i++)n+=s[i]||0;return n}
+function nx(t){if(t.feed){const e=left(t)[0];return e?{s:e[0],e:e[1],air:e[2]}:null}return tot(t)&&done(t)>=tot(t)?null:{s:t.s||1,e:t.e||1,air:''}}
+const code=t=>{const n=nx(t);return n?`S${pad(n.s)}E${pad(n.e)}`:'the end'};
+async function step(t){const n=nx(t),c=code(t),old={...t};if(!n)return;let x;
+ if(t.feed)x={...t,at:pos(n.s,n.e)+1};else{x={...t,s:n.s,e:n.e+1};const k=(t.seasons||[])[n.s-1];if(k&&x.e>k&&t.seasons.length>n.s){x.s++;x.e=1}}
+ if(await save(x))toast(`${t.title} ${c} watched`,()=>save(old))}
+function drawShows(){
+ const now=today(),q=norm($('sq').value),l=all.filter(t=>t.kind=='series'&&(!q||norm(t.title).includes(q))).map(t=>({t,n:nx(t)}));
+ const by=(a,b)=>(b.n.air||'9').localeCompare(a.n.air||'9')||a.t.title.localeCompare(b.t.title);
+ const go=l.filter(x=>x.n&&!(x.n.air>now)).sort(by),soon=l.filter(x=>x.n&&x.n.air>now).sort((a,b)=>-by(a,b)),end=l.filter(x=>!x.n).sort((a,b)=>a.t.title.localeCompare(b.t.title));
+ const row=({t,n},s)=>{const T=tot(t),D=Math.min(done(t),T),k=t.feed?left(t).filter(e=>!(e[2]>now)).length:0;
+ return`<div class="show ${has(t)?'':'bare'}">${has(t)?`<div data-open="${esc(t.id)}">${art(t)}</div>`:''}<div class="in"><h3>${esc(t.title)}</h3><p>${s?`<b>${code(t)}</b> airs ${esc(day(n.air))}`:`Next up: <b>${code(t)}</b>`}${k>1?` <span class="soft">${k} episodes to watch</span>`:''}${t.rating?` <span class="soft">IMDb ${rate(t)}</span>`:''}</p>${T?`<div class="prog" role="img" aria-label="${D} of ${T} episodes watched"><i style="width:${D/T*100}%"></i></div>`:''}${t.nextAir&&t.nextAir>=now?`<p class="small">New episode ${esc(day(t.nextAir))}</p>`:''}<div class="row">${s?'':`<button class="hot" data-step="${esc(t.id)}">Watched ${code(t)}</button>`}<button data-open="${esc(t.id)}">Details</button></div></div></div>`};
+ const was=$('shows').querySelector('details')?.open;
+ $('shows').innerHTML=(soon.length?`<h2 style="margin:20px 0 12px">Coming soon</h2>${soon.map(x=>row(x,1)).join('')}`:'')+(go.length?`<h2 style="margin:28px 0 12px">${go.length} to watch</h2>${go.map(x=>row(x)).join('')}`:'')+(end.length?`<details ${was||q?'open':''}><summary>${end.length} up to date or finished</summary><ul class="end">${end.map(({t})=>`<li><button data-open="${esc(t.id)}">${esc(t.title)}</button></li>`).join('')}</ul></details>`:'')||`<p class="soft">${!ready?failed||'Loading…':q?'No match.':'No series yet. Add one with the button below.'}</p>`;
+ $('refresh').hidden=!conf}
+function drawInbox(){const l=list?.inbox||[];$('inbox').innerHTML=l.map(x=>`<div class="note"><span class="small">${x.why=='low'?`<b>${esc(x.item.title)}</b> is rated ${esc(x.item.rating)}, below your minimum.`:`No title found in what you shared: “${esc((x.text||'').slice(0,60))}”`}</span><span style="display:flex;gap:6px;flex:none">${x.why=='low'?`<button class="hot" data-keep="${esc(x.id)}">Add</button>`:''}<button data-drop="${esc(x.id)}">Dismiss</button></span></div>`).join('')}
+function draw(){drawInbox();const w=ms().filter(t=>t.status!='watched');opts($('fWhere'),[...new Set(w.map(t=>t.where).filter(Boolean))].sort(),'Service');opts($('fGenre'),[...new Set(w.flatMap(t=>t.genres||[]))].sort(),'Genre');drawPick();drawWall();drawShows()}
+function go(t){tab=t;$('movies').hidden=t!='m';$('series').hidden=t!='s';$('tM').setAttribute('aria-pressed',t=='m');$('tS').setAttribute('aria-pressed',t=='s');scrollTo(0,0)}
+
+/* details */
+function details(t,edit){
+ const isNew=!t.id,m=t.kind=='movie',g=(t.genres||[]).join(', ');
+ const f=(i,l,v,a='')=>`<label for="${i}">${l}<input id="${i}" value="${esc(v)}" ${a}></label>`;
+ $('dB').innerHTML=edit?`<div class="top"><h2>${isNew?'Add by hand':'Edit'}</h2><button data-x>Close</button></div>
+ <label for="eK">Type<select id="eK"><option value="movie">Movie</option><option value="series">Series</option></select></label>${f('eT','Title',t.title)}
+ <div class="two">${f('eY','Year',t.year,'inputmode="numeric"')}${f('eR','IMDb rating',t.rating,'inputmode="decimal"')}${f('eM','Minutes',t.runtime,'inputmode="numeric"')}${f('eW','Where to watch',t.where)}${f('eS','Next season',t.s||1,'inputmode="numeric"')}${f('eE','Next episode',t.e||1,'inputmode="numeric"')}</div>${f('eG','Genres, separated by commas',g)}<button class="hot" id="eSave">Save</button>`
+ :`<div class="top"><h2>${esc(t.title)}</h2><button data-x>Close</button></div><div class="hero"><div>${art(t)}</div><div>${t.feed?`<p><b>${done(t)} of ${tot(t)}</b> episodes watched</p><p class="soft">${nx(t)?'Next up: '+code(t):'Up to date'}</p>`:`<p style="font:400 52px/1 'League Gothic',Impact,sans-serif">${rate(t)}</p><p class="soft small">${t.rating?t.verified?'IMDb':'IMDb, approximate':'No rating yet'}</p>`}<p style="margin-top:8px">${esc([t.year,hm(t.runtime)].filter(Boolean).join(', '))}</p><p class="soft">${esc(g)}</p><p>${esc(t.where)}</p></div></div><p>${esc(t.summary)}</p>
+ <div class="row">${m?`<button class="hot" id="xS">${t.status=='watched'?'Watch again':'Watched'}</button>`:nx(t)&&!(nx(t).air>today())?`<button class="hot" id="xS">Watched ${code(t)}</button>`:''}${!t.feed?`<button id="xL">Look up again</button>`:''}</div>
+ <div class="row">${t.feed?'':'<button id="xE">Edit</button>'}<button id="xD">${t.feed?'Hide show':'Delete'}</button></div><p id="xM" role="status" class="small soft"></p><p><a href="https://www.imdb.com/find/?q=${encodeURIComponent((t.original||t.title)+' '+(t.year||''))}" target="_blank" rel="noopener">Open on IMDb</a></p>`;
+ const D=$('d');if(!D.open)D.showModal();D.scrollTop=0;
+ if(edit){$('eK').value=t.kind;$('eSave').onclick=async()=>{const ti=$('eT').value.trim();if(!ti){$('eT').focus();return}const r=num(String($('eR').value).replace(',','.'),.1,10);
+  const n={status:'want',added:Date.now(),summary:'',...t,kind:$('eK').value,title:ti,year:num($('eY').value,1880,2100),rating:r,verified:r!=null&&(r!=t.rating||!!t.verified),runtime:num($('eM').value,1,900),where:$('eW').value.trim(),genres:$('eG').value.split(',').map(s=>s.trim()).filter(Boolean),s:num($('eS').value,1,99)||1,e:num($('eE').value,1,9999)||1};
+  if(isNew){if(find(n)){toast(ti+' is already on your list');return}n.id=newId(n,i=>all.some(x=>x.id==i))}if(await save(n)){D.close();if(isNew)go(n.kind=='movie'?'m':'s');toast('Saved '+ti)}}}
+ else{if($('xS'))$('xS').onclick=()=>{D.close();m?seen(t):step(t)};if($('xE'))$('xE').onclick=()=>details(t,true);$('xD').onclick=()=>{D.close();del(t)};
+  if($('xL'))$('xL').onclick=async e=>{e.target.disabled=true;$('xM').textContent='Looking it up…';try{const r=await info(t,key()),c=merge(all.find(x=>x.id==t.id)||t,r,true);if(r)await save(c);if(D.open)details(c);toast(!key()?'Add your OMDb key in Settings to get IMDb ratings':r?.rating?'Updated '+t.title:'No IMDb rating found')}catch(x){$('xM').textContent=err(x);e.target.disabled=false}}}}
+
+/* screenshots are read on the phone */
+let reader;const key=()=>conf?.omdb||'';
+const err=e=>e?.code=='key'?'OMDb doesn’t accept your key. Check it in Settings, and that you clicked the link in their email.':e?.code=='limit'?'You’ve used today’s free OMDb lookups. Try again tomorrow.':'That didn’t work. Check your connection and try again.';
+function ocr(){return reader||=(async()=>{const at=x=>new URL(x,import.meta.url).href,T=(await import('./ocr.js')).default;return T.createWorker('fra',1,{workerPath:at('ocr-worker.js'),corePath:at('ocr-core.js'),langPath:at('.').replace(/\/$/,''),workerBlobURL:false})})().catch(e=>{reader=null;throw e})}
+async function readText(f){const w=await ocr(),b=await createImageBitmap(f),c=document.createElement('canvas'),g=c.getContext('2d',{willReadFrequently:true}),k=1000/b.width;await w.setParameters({tessedit_pageseg_mode:'11'});let first='';
+ for(const[part,flip]of[[.62,1],[1,1],[1,0]]){c.width=1000;c.height=Math.round(b.height*k*part);g.drawImage(b,0,0,1000,b.height*k);const d=g.getImageData(0,0,c.width,c.height),p=d.data;
+  for(let i=0;i<p.length;i+=4){let v=.299*p[i]+.587*p[i+1]+.114*p[i+2];if(flip)v=255-v;p[i]=p[i+1]=p[i+2]=(v-128)*1.6+128}g.putImageData(d,0,0);
+  const t=(await w.recognize(c)).data.text;first||=t;if(parse(t).length){b.close();return t}}
+ b.close();return first}
+const say=m=>$('st').textContent=m;
+function result(t,note,btn){const e=document.createElement('div');e.innerHTML=`<div>${art(t)}</div><div><b>${esc(t.title)}</b><br><span class="small soft">${esc(note)}</span></div>`;if(btn){const b=document.createElement('button');b.textContent='Add anyway';b.onclick=async()=>{b.disabled=true;if(await store(t))b.textContent='Added';else b.disabled=false};e.append(b)}$('res').append(e)}
+async function store(t){const n={...t,id:newId(t,i=>all.some(x=>x.id==i)),where:t.where||'',status:'want',added:Date.now()};if(n.kind=='series'){n.s=n.s||1;n.e=n.e||1}return save(n)}
+async function run(files,text){
+ if(busy)return;if(!conf)return settings();if(!ready){say('Your list hasn’t loaded yet. Try again in a moment.');return}
+ busy={};$('stop').hidden=false;$('go').disabled=$('files').disabled=true;$('res').innerHTML='';let got=[],n=0,miss=0,warn='';
+ try{
+  for(let i=0;i<files.length&&!busy.off;i++){say(files.length==1?'Reading your screenshot…':`Reading screenshot ${i+1} of ${files.length}…`);let t=[];try{t=parse(await readText(files[i]))}catch(e){console.error(e)}if(t.length)got.push(...t);else miss++}
+  if(text){const p=parse(text);got.push(...p.length?p:text.split('\n').map(x=>x.trim()).filter(x=>x&&x.length<90).slice(0,25).map(title=>({title,original:'',year:null,kind:tab=='s'?'series':'movie',any:true})))}
+  const min=+(list.settings.min??6);
+  for(let i=0;i<got.length&&!busy.off;i++){const{any,...t}=got[i];say(`Looking up ${i+1} of ${got.length}…`);let c=null;
+   if(!warn||t.kind=='series')try{c=await info(t,key());if(!c&&any)c=await info({...t,kind:t.kind=='movie'?'series':'movie'},key())}catch(e){warn=' '+err(e)}
+   const x=merge({genres:[],summary:'',poster:'',...t,verified:!!t.rating},c,true);if(any&&c)x.title=c.title;if(!x.title){miss++;continue}
+   const old=find(x);if(old){if(x.rating&&old.kind=='movie'&&!old.feed&&(!old.verified||old.rating!=x.rating)){await save({...old,rating:x.rating,verified:true});result(old,'Already on your list, rating updated to '+x.rating)}else result(old,'Already on your list')}
+   else if(x.kind=='movie'&&x.rating&&x.rating<min)result(x,`IMDb ${x.rating}, below your minimum`,true);
+   else if(any&&!c)result(x,key()||x.kind=='series'?'Not found, check the spelling':'Not looked up: no OMDb key yet',true);
+   else if(await store(x)){n++;result(x,x.kind=='series'?'Added':x.rating?'Added, IMDb '+x.rating:'Added without a rating')}}
+  say((busy.off?'Stopped. ':'')+(n?`Added ${n}.`:'Nothing new added.')+(miss?` No title found in ${miss} of them. Type it above.`:'')+(warn||(got.length&&!key()?' Add your OMDb key in Settings to get IMDb ratings.':'')));$('txt').value='';
+ }catch(e){say(err(e))}
+ busy=null;$('stop').hidden=true;$('go').disabled=$('files').disabled=false;$('files').value='';draw()}
+async function resync(){const was=synced;$('refresh').disabled=true;try{await flush();await gh('/dispatches',{method:'POST',body:'{"event_type":"sync"}'});$('sNote').textContent='Syncing. This takes a minute or two.';for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,12000));const s=await gh('/contents/shows.json',{},1).catch(()=>null);if(s&&s.synced!=was){shows(s);use();break}}if(synced==was)$('sNote').textContent='The sync hasn’t finished. Look at the Actions tab of your private repository.'}catch{$('sNote').textContent='The sync couldn’t be started. Check your connection.'}$('refresh').disabled=false}
+
+/* a new OMDb key: replace the approximate ratings */
+async function rerate(){const l=ms().filter(t=>!t.verified&&t.status!='watched');let n=0;for(const t of l)try{const r=await info(t,key()),c=all.find(x=>x.id==t.id);if(r?.rating&&c&&await save(merge(c,r,true)))n++}catch(e){toast(err(e));return}if(n)toast(n==1?'Updated 1 IMDb rating':`Updated ${n} IMDb ratings`)}
+
+/* settings */
+function settings(){
+ const guess=location.hostname.endsWith('.github.io')?location.hostname.split('.')[0]+'/watchlist-data':'',repo=conf?.repo||guess,copy=(l,v)=>`<br><code>${esc(v)}</code> <button data-copy="${esc(v)}">Copy ${l}</button>`;
+ $('cB').innerHTML=`<div class="top"><h2>${conf?'Settings':'Connect your list'}</h2><button data-x>Close</button></div>
+ ${!conf&&navigator.standalone===false?'<p class="note small">First add this page to your Home Screen (Share, then Add to Home Screen) and open it from there. Safari and the icon don’t share what they save.</p>':''}
+ <label for="cR">Private repository<input id="cR" value="${esc(repo)}" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+ <label for="cT">GitHub token<input id="cT" type="password" autocomplete="off" placeholder="${conf?'Saved on this phone':'github_pat_…'}"></label>
+ ${conf?'':'<p class="small soft"><a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Create a token on GitHub</a> for this repository only, with Contents set to “Read and write”.</p>'}
+ <label for="cO">OMDb key, for IMDb ratings<input id="cO" type="password" autocomplete="off" placeholder="${key()?'Saved on this phone':'8 characters, you can add it later'}"></label>
+ <button class="hot" id="cS">${conf?'Save':'Connect'}</button><p id="cM" role="status" class="small"></p>
+ ${conf?`<details><summary>Add from the Share button</summary><ol class="small"><li>Open the Shortcuts app, tap +, and name it “Add to watchlist”.</li><li>Open its info (i), turn on “Show in Share Sheet” (« Afficher dans la feuille de partage »), and accept Images.</li><li>Add the action “Extract Text from Image” (« Extraire le texte de l’image »), using the Shortcut Input.</li><li>Add “Get Contents of URL” (« Obtenir le contenu de l’URL ») with this address:${copy('address',`https://api.github.com/repos/${conf.repo}/dispatches`)}</li><li>Set Method to POST. Under Headers add <code>Authorization</code> with this value, then your token after the space: ${copy('value','Bearer ')}</li><li>Set Request Body to JSON. Add a text <code>event_type</code> with the value <code>add</code>, and a dictionary <code>client_payload</code> holding a text <code>text</code> set to “Text from Image”.</li></ol></details>`:''}`;
+ const C=$('c');if(!C.open)C.showModal();
+ $('cS').onclick=async()=>{const r=$('cR').value.trim().replace(/^https:\/\/github\.com\//,'').replace(/\/$/,''),t=$('cT').value.trim()||conf?.token,o=$('cO').value.trim(),old=conf;if(!/^[\w.-]+\/[\w.-]+$/.test(r)||!t){$('cM').textContent='Fill in the repository and the token.';return}
+  $('cS').disabled=true;$('cM').textContent='Checking…';conf={repo:r,token:t,omdb:o||old?.omdb||''};
+  try{const j=await gh('/contents/list.json');JSON.parse(un64(j.content));if(o){if(!/^[0-9a-z]{6,12}$/i.test(o))throw{code:'key'};await info({kind:'movie',title:'Heat',year:1995},o)}
+   K('conf',conf);if(old?.repo!=r){list=null;pics={}}await load();C.close();toast(old?'Settings saved':'Connected');if(o)rerate()}
+  catch(e){conf=old;$('cS').disabled=false;$('cM').textContent=e.code?err(e):e.status==401?'GitHub doesn’t recognise that token.':e.status==404||e.status==403?'That token can’t open this repository. Check the name, and that the token has access to it.':'That didn’t work. Check your connection.'}}}
+
+/* events */
+document.addEventListener('click',e=>{const g=k=>e.target.closest(`[data-${k}]`),by=k=>all.find(t=>t.id==g(k).dataset[k]);
+ if(g('set'))settings();else if(g('copy'))navigator.clipboard?.writeText(g('copy').dataset.copy).then(()=>toast('Copied'));else if(g('drop'))queue('i',g('drop').dataset.drop,1);else if(g('keep')){const x=list.inbox.find(i=>i.id==g('keep').dataset.keep);if(x){if(!find(x.item))store(x.item);queue('i',x.id,1);toast('Added '+x.item.title)}}else if(g('x'))e.target.closest('dialog').close();else if(g('add'))openAdd();else if(g('next')){skip++;drawPick()}else if(g('seen')){const t=by('seen');if(t)seen(t)}else if(g('step')){const t=by('step');if(t)step(t)}else if(g('open')){const t=by('open');if(t)details(t,false)}});
+function openAdd(){if(!conf)return settings();$('min').value=String(list?.settings?.min??6);if(!busy){say('');$('res').innerHTML=''}$('a').showModal()}
+$('add').onclick=()=>openAdd();$('sq').oninput=drawShows;$('tM').onclick=()=>go('m');$('tS').onclick=()=>go('s');
+$('files').onchange=e=>{const f=[...e.target.files];if(f.length)run(f,'')};
+$('go').onclick=()=>{const t=$('txt').value.trim();t?run([],t):$('txt').focus()};
+$('stop').onclick=()=>{if(busy)busy.off=true};$('hand').onclick=()=>{$('a').close();details({kind:tab=='s'?'series':'movie',title:''},true)};
+$('refresh').onclick=resync;
+for(const i of['fTime','fWhere','fGenre'])$(i).onchange=()=>{skip=0;drawPick()};
+$('q').oninput=$('sort').onchange=drawWall;
+for(const[i,v]of[['sWant','want'],['sSeen','seen']])$(i).onclick=()=>{view=v;$('sWant').setAttribute('aria-pressed',v=='want');$('sSeen').setAttribute('aria-pressed',v=='seen');drawWall()};
+$('min').onchange=e=>queue('s','min',+e.target.value,true);
+/* start: what this phone last saw first, then the latest */
+pics=J('pics',{});if(list)list=apply(list);const s0=J('shows',null);if(s0)shows(s0);
+if(!conf)failed='Connect your list to get started.';if(list&&conf)use();else draw();
+if(conf)load();else settings();
+let last=Date.now();document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else if(Date.now()-last>60000){last=Date.now();load()}});addEventListener('online',load);
+if('serviceWorker'in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});

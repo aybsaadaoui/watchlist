@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>My watchlist</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'wasm-unsafe-eval';worker-src 'self' blob:;style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;font-src https://fonts.gstatic.com;img-src 'self' data: blob: https://m.media-amazon.com https://static.tvmaze.com;connect-src 'self' data: https://api.github.com https://www.omdbapi.com https://api.tvmaze.com">
+<meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#3b0914">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Watchlist">
+<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=League+Gothic&display=swap">
+<style>
+:root{--bg:#3b0914;--deep:#29050d;--lift:#561221;--ink:#ffece8;--soft:#e9b3ad;--paper:#ffd9d2;--dark:#2b060e;--hot:#ff5a47}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);color-scheme:dark;font:16px/1.5 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:104px}
+main,.bar{max-width:1080px;margin:auto;padding-inline:16px}main{padding-top:env(safe-area-inset-top,0px)}
+h1,h2,h3{font-family:"League Gothic",Impact,sans-serif;font-weight:400;line-height:1;margin:0;overflow-wrap:anywhere}
+h1{font-size:44px;padding:20px 0 12px}h2{font-size:32px}h3{font-size:27px}p{margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:0;border-radius:10px;padding:8px 16px;font-weight:700;background:var(--lift)}
+button:disabled{opacity:.5}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.hot{background:var(--hot);color:#250309}
+select,input,textarea{width:100%;min-height:44px;border:1px solid #8f4350;background:var(--deep);border-radius:10px;padding:8px 12px}
+label{display:block;font-size:14px;color:var(--soft)}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row>*{flex:1 1 100px}
+.soft{color:var(--soft)}.small{font-size:14px}
+a{color:inherit}
+#movies>.row select{padding-inline:8px 4px;font-size:16px}
+/* tonight ticket */
+#ticket{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);background:var(--paper);color:var(--dark);border-radius:14px;overflow:hidden;margin-top:12px;max-width:720px;
+-webkit-mask:radial-gradient(circle 11px at 42% 0,#0000 98%,#000),radial-gradient(circle 11px at 42% 100%,#0000 98%,#000);-webkit-mask-composite:source-in;mask-composite:intersect}
+#ticket .art{height:100%;min-height:100%;aspect-ratio:auto;cursor:pointer}
+#ticket .txt{padding:18px 16px;display:flex;flex-direction:column;gap:8px;border-left:2px dashed #c9857c}
+#ticket h2{font-size:clamp(32px,9vw,52px)}
+#ticket .big{font:400 44px/1 "League Gothic",Impact,sans-serif}
+#ticket .sum{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:14px;line-height:1.4}
+#ticket .row{margin-top:auto}#ticket button{background:var(--dark);color:var(--paper);padding-inline:8px}#ticket .hot{background:var(--hot);color:#250309}
+.empty{background:var(--lift);border-radius:14px;padding:24px;margin-top:12px;display:grid;gap:12px;justify-items:start}
+/* wall */
+.head{display:flex;align-items:end;gap:10px;margin:32px 0 12px;flex-wrap:wrap}.head h2{flex:1 0 auto}.head select{width:auto}
+.seg{display:flex;background:var(--deep);border-radius:10px}.seg button{background:none;font-weight:600;padding-inline:12px}.seg [aria-pressed=true]{background:var(--lift)}
+.wall{display:grid;grid-template-columns:repeat(auto-fill,minmax(102px,1fr));gap:18px 12px}
+.card{background:none;padding:0;text-align:left;font-weight:400;border-radius:8px;display:block}
+.art{display:block;width:100%;aspect-ratio:2/3;background:var(--lift);object-fit:cover}
+.card .art,.show .art{border-radius:8px}
+.blank{display:grid;place-items:center;text-align:center;padding:8px;font:400 22px/1 "League Gothic",Impact,sans-serif;color:var(--soft);overflow:hidden}
+.card b{display:flex;justify-content:space-between;gap:4px;margin-top:6px}.card span{display:block;font-size:14px;line-height:1.3}
+.card .t{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* series */
+.show{display:grid;grid-template-columns:88px minmax(0,1fr);gap:14px;padding:16px 0;border-top:1px solid #7a2c3a}
+.show .art{cursor:pointer}.show .in{display:grid;gap:8px;align-content:start}
+.prog{height:8px;border-radius:4px;background:var(--deep);overflow:hidden}.prog i{display:block;height:100%;background:var(--hot)}
+.bare{grid-template-columns:minmax(0,1fr)}.end{list-style:none;margin:0;padding:0;columns:2 150px}.end button{background:none;padding:6px 0;text-align:left;font-weight:400;min-height:44px}summary{cursor:pointer;font:400 32px/1.4 'League Gothic',Impact,sans-serif;margin-top:28px}
+.bar{position:fixed;inset:auto 0 0;background:var(--deep);max-width:none;display:flex;justify-content:center;gap:8px;padding-block:10px calc(10px + env(safe-area-inset-bottom,0px));z-index:2}
+.bar button{flex:1 1 0;max-width:220px;min-height:52px;background:none}.bar [aria-pressed=true]{background:var(--lift)}.bar .hot{background:var(--hot)}
+dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,100%);max-width:100%;max-height:92%;margin:auto auto 0;border-radius:18px 18px 0 0;overflow-y:auto}
+@media(min-width:640px){dialog{margin:auto;border-radius:18px}}
+dialog::backdrop{background:#120105cc}
+.pad{padding:20px 16px 28px;display:grid;gap:14px}
+.top{display:flex;gap:12px;align-items:start;justify-content:space-between}.top button{flex:none}
+.drop{display:grid;place-items:center;text-align:center;gap:4px;background:var(--paper);color:var(--dark);border-radius:14px;padding:26px 16px;cursor:pointer;font-weight:700;position:relative}
+.drop input{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}.drop:focus-within{outline:3px solid var(--ink);outline-offset:2px}
+.res{display:grid;gap:10px}.res>div{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}.res .art{border-radius:5px}.res .blank{font-size:0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+#d .hero{display:grid;grid-template-columns:130px minmax(0,1fr);gap:16px}#d .hero .art{border-radius:8px}
+#toast{position:fixed;inset:auto 16px 92px;margin:auto;max-width:460px;background:var(--paper);color:var(--dark);border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:5;font-weight:600}
+#toast button{background:var(--dark);color:var(--paper)}
+.h1{display:flex;align-items:center;justify-content:space-between}.h1 button{background:none;padding-inline:8px;font-weight:600;color:var(--soft)}
+.note{background:var(--lift);border-radius:12px;padding:12px 16px;margin-bottom:12px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);border-radius:6px;padding:2px 6px;overflow-wrap:anywhere;font-size:14px}
+</style></head><body>
+<main>
+<section id="movies">
+ <div class="h1"><h1>Tonight</h1><button data-set>Settings</button></div><div id="inbox"></div>
+ <div class="row"><select id="fTime" aria-label="Time you have"><option value="0">Length</option><option value="100">Under 1h40</option><option value="120">Under 2 hours</option></select>
+ <select id="fWhere" aria-label="Where to watch"><option value="">Service</option></select>
+ <select id="fGenre" aria-label="Genre"><option value="">Genre</option></select></div>
+ <div id="pick"><p class="empty soft">Loading your list…</p></div>
+ <div class="head"><h2 id="count">Movies</h2><div class="seg"><button id="sWant" aria-pressed="true">To watch</button><button id="sSeen" aria-pressed="false">Watched</button></div>
+ <select id="sort" aria-label="Sort movies"><option value="rating">Best rated</option><option value="runtime">Shortest</option><option value="added">Newest added</option></select></div>
+ <input id="q" type="search" placeholder="Search your movies" aria-label="Search your movies" style="margin-bottom:16px">
+ <div class="wall" id="wall"></div>
+</section>
+<section id="series" hidden>
+ <div class="h1"><h1>Series</h1><button data-set>Settings</button></div>
+ <input id="sq" type="search" placeholder="Search your series" aria-label="Search your series">
+ <p class="soft small" id="sNote" role="status" style="margin:12px 0"></p>
+ <div id="shows"></div><button id="refresh" style="margin-top:20px">Sync with MyEpisodes now</button>
+</section>
+</main>
+<nav class="bar"><button id="tM" aria-pressed="true">Movies</button><button id="add" class="hot">Add</button><button id="tS" aria-pressed="false">Series</button></nav>
+<dialog id="a" aria-label="Add to your list"><div class="pad">
+ <div class="top"><h2 id="aT">Add to your list</h2><button data-x>Close</button></div>
+ <label class="drop" id="drop"><span>Choose screenshots</span><span class="small" style="font-weight:400">From IMDb. Pick several at once.</span><input id="files" type="file" accept="image/*" multiple></label>
+ <label for="txt"><span id="txtL">Or type titles, one per line, or paste a caption</span><textarea id="txt" rows="3"></textarea></label>
+ <div class="row"><button id="go" class="hot">Find and add</button><button id="hand">Fill in by hand</button></div>
+ <label for="min">Add movies automatically when IMDb is at least<select id="min"><option value="0">Any rating</option><option>5</option><option>5.5</option><option>6</option><option>6.5</option><option>7</option><option>7.5</option></select></label>
+ <p id="st" role="status"></p><button id="stop" hidden>Stop</button><div class="res" id="res"></div>
+</div></dialog>
+<dialog id="d" aria-label="Details"><div class="pad" id="dB"></div></dialog>
+<dialog id="c" aria-label="Settings"><div class="pad" id="cB"></div></dialog>
+<div id="toast" role="status" hidden><span></span><button>Undo</button></div>
+<script type="module" src="app.js"></script></body></html>
