@@ -1,4 +1,4 @@
-import{parse}from'./parse.mjs';import{details as info,merge,same,newId,norm}from'./lookup.mjs';
+import{parse}from'./parse.mjs?v=2';import{details as info,search,merge,same,newId,norm}from'./lookup.mjs?v=2';
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
@@ -26,7 +26,7 @@ async function send(){for(let i=0;;i++)try{const j=await gh('/contents/list.json
   await gh('/contents/list.json',{method:'PUT',body:JSON.stringify({message:series?'app':'app [skip ci]',sha:j.sha,content:b64(JSON.stringify(l,null,1))})});
   for(const g in was)for(const k in was[g])if(JSON.stringify(pend[g][k])==JSON.stringify(was[g][k]))delete pend[g][k];K('pend',pend);list=apply(l);K('list',list);sent++;if(series)setTimeout(load,90000);return true}
  catch(e){if([409,422].includes(e.status)&&i<4){await new Promise(r=>setTimeout(r,700*(i+1)));continue}if(!quiet)toast(e.status==401?'Your GitHub token has stopped working. Add a new one in Settings.':'Saved on this phone. It will be sent when GitHub can be reached.');return false}}
-async function load(){if(!conf)return;if(sending)await sending;const n=sent;try{const[j,s]=await Promise.all([gh('/contents/list.json'),gh('/contents/shows.json',{},1).catch(e=>{if(e.status==404)return null;throw e})]);if(n!=sent)return load();failed='';list=apply(JSON.parse(un64(j.content)));K('list',list);if(s)shows(s);use();
+async function load(){if(!conf)return;if(sending)await sending;const n=sent;try{const[j,s]=await Promise.all([gh('/contents/list.json'),gh('/contents/shows.json',{},1).catch(e=>{if(e.status==404)return null;throw e})]);if(n!=sent)return load();failed='';list=apply(JSON.parse(un64(j.content)));K('list',list);if(s)shows(s);use();repair();
   if(!Object.keys(pics).length){pics=await gh('/contents/posters.json',{},1).catch(()=>({}));K('pics',pics);draw()}flush()}
  catch(e){failed=e.status==401?'Your GitHub token has stopped working. Add a new one in Settings.':e.status==404?'Your list can’t be found. Check the repository name and the token in Settings.':e.status==403?'GitHub refused this token. Check it in Settings.':'You’re offline. This is your list as last loaded.';if(!ready)draw();else toast(failed)}}
 function shows(j){feed=j.shows;synced=j.synced;K('shows',j);$('sNote').textContent='Synced with MyEpisodes on '+new Date(synced).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.'}
@@ -70,7 +70,7 @@ function drawShows(){
  const was=$('shows').querySelector('details')?.open;
  $('shows').innerHTML=(soon.length?`<h2 style="margin:20px 0 12px">Coming soon</h2>${soon.map(x=>row(x,1)).join('')}`:'')+(go.length?`<h2 style="margin:28px 0 12px">${go.length} to watch</h2>${go.map(x=>row(x)).join('')}`:'')+(end.length?`<details ${was||q?'open':''}><summary>${end.length} up to date or finished</summary><ul class="end">${end.map(({t})=>`<li><button data-open="${esc(t.id)}">${esc(t.title)}</button></li>`).join('')}</ul></details>`:'')||`<p class="soft">${!ready?failed||'Loading…':q?'No match.':'No series yet. Add one with the button below.'}</p>`;
  $('refresh').hidden=!conf}
-function drawInbox(){const l=list?.inbox||[];$('inbox').innerHTML=l.map(x=>`<div class="note"><span class="small">${x.why=='low'?`<b>${esc(x.item.title)}</b> is rated ${esc(x.item.rating)}, below your minimum.`:`No title found in what you shared: “${esc((x.text||'').slice(0,60))}”`}</span><span style="display:flex;gap:6px;flex:none">${x.why=='low'?`<button class="hot" data-keep="${esc(x.id)}">Add</button>`:''}<button data-drop="${esc(x.id)}">Dismiss</button></span></div>`).join('')}
+function drawInbox(){const l=list?.inbox||[],n=lost().length;$('inbox').innerHTML=(n&&key()?`<div class="note"><span class="small">${n==1?'1 title wasn’t':n+' titles weren’t'} found on IMDb.</span><button class="hot" data-fixall style="flex:none">Fix</button></div>`:'')+l.map(x=>`<div class="note"><span class="small">${x.why=='low'?`<b>${esc(x.item.title)}</b> is rated ${esc(x.item.rating)}, below your minimum.`:`No title found in what you shared: “${esc((x.text||'').slice(0,60))}”`}</span><span style="display:flex;gap:6px;flex:none">${x.why=='low'?`<button class="hot" data-keep="${esc(x.id)}">Add</button>`:`<button class="hot" data-find="${esc(x.id)}">Find it</button>`}<button data-drop="${esc(x.id)}">Dismiss</button></span></div>`).join('')}
 function draw(){drawInbox();const w=ms().filter(t=>t.status!='watched');opts($('fWhere'),[...new Set(w.map(t=>t.where).filter(Boolean))].sort(),'Service');opts($('fGenre'),[...new Set(w.flatMap(t=>t.genres||[]))].sort(),'Genre');drawPick();drawWall();drawShows()}
 function go(t){tab=t;$('movies').hidden=t!='m';$('series').hidden=t!='s';$('tM').setAttribute('aria-pressed',t=='m');$('tS').setAttribute('aria-pressed',t=='s');scrollTo(0,0)}
 
@@ -82,14 +82,45 @@ function details(t,edit){
  <label for="eK">Type<select id="eK"><option value="movie">Movie</option><option value="series">Series</option></select></label>${f('eT','Title',t.title)}
  <div class="two">${f('eY','Year',t.year,'inputmode="numeric"')}${f('eR','IMDb rating',t.rating,'inputmode="decimal"')}${f('eM','Minutes',t.runtime,'inputmode="numeric"')}${f('eW','Where to watch',t.where)}${f('eS','Next season',t.s||1,'inputmode="numeric"')}${f('eE','Next episode',t.e||1,'inputmode="numeric"')}</div>${f('eG','Genres, separated by commas',g)}<button class="hot" id="eSave">Save</button>`
  :`<div class="top"><h2>${esc(t.title)}</h2><button data-x>Close</button></div><div class="hero"><div>${art(t)}</div><div>${t.feed?`<p><b>${done(t)} of ${tot(t)}</b> episodes watched</p><p class="soft">${nx(t)?'Next up: '+code(t):'Up to date'}</p>`:`<p style="font:400 52px/1 'League Gothic',Impact,sans-serif">${rate(t)}</p><p class="soft small">${t.rating?t.verified?'IMDb':'IMDb, approximate':'No rating yet'}</p>`}<p style="margin-top:8px">${esc([t.year,hm(t.runtime)].filter(Boolean).join(', '))}</p><p class="soft">${esc(g)}</p><p>${esc(t.where)}</p></div></div><p>${esc(t.summary)}</p>
- <div class="row">${m?`<button class="hot" id="xS">${t.status=='watched'?'Watch again':'Watched'}</button>`:nx(t)&&!(nx(t).air>today())?`<button class="hot" id="xS">Watched ${code(t)}</button>`:''}${!t.feed?`<button id="xL">Look up again</button>`:''}</div>
- <div class="row">${t.feed?'':'<button id="xE">Edit</button>'}<button id="xD">${t.feed?'Hide show':'Delete'}</button></div><p id="xM" role="status" class="small soft"></p><p><a href="https://www.imdb.com/find/?q=${encodeURIComponent((t.original||t.title)+' '+(t.year||''))}" target="_blank" rel="noopener">Open on IMDb</a></p>`;
+ <div class="row">${m?`<button class="hot" id="xS">${t.status=='watched'?'Watch again':'Watched'}</button>`:nx(t)&&!(nx(t).air>today())?`<button class="hot" id="xS">Watched ${code(t)}</button>`:''}${!t.feed?`<button id="xL">Look up again</button><button id="xF">Wrong title?</button>`:''}</div>
+ <div class="row">${t.feed?'':'<button id="xE">Edit</button>'}<button id="xD">${t.feed?'Hide show':'Delete'}</button></div><p id="xM" role="status" class="small soft"></p><p><a href="${imdb(t)}" target="_blank" rel="noopener">Open on IMDb</a></p>`;
  const D=$('d');if(!D.open)D.showModal();D.scrollTop=0;
  if(edit){$('eK').value=t.kind;$('eSave').onclick=async()=>{const ti=$('eT').value.trim();if(!ti){$('eT').focus();return}const r=num(String($('eR').value).replace(',','.'),.1,10);
-  const n={status:'want',added:Date.now(),summary:'',...t,kind:$('eK').value,title:ti,year:num($('eY').value,1880,2100),rating:r,verified:r!=null&&(r!=t.rating||!!t.verified),runtime:num($('eM').value,1,900),where:$('eW').value.trim(),genres:$('eG').value.split(',').map(s=>s.trim()).filter(Boolean),s:num($('eS').value,1,99)||1,e:num($('eE').value,1,9999)||1};
+  const n={status:'want',added:Date.now(),summary:'',...t,asis:true,kind:$('eK').value,title:ti,year:num($('eY').value,1880,2100),rating:r,verified:r!=null&&(r!=t.rating||!!t.verified),runtime:num($('eM').value,1,900),where:$('eW').value.trim(),genres:$('eG').value.split(',').map(s=>s.trim()).filter(Boolean),s:num($('eS').value,1,99)||1,e:num($('eE').value,1,9999)||1};
   if(isNew){if(find(n)){toast(ti+' is already on your list');return}n.id=newId(n,i=>all.some(x=>x.id==i))}if(await save(n)){D.close();if(isNew)go(n.kind=='movie'?'m':'s');toast('Saved '+ti)}}}
- else{if($('xS'))$('xS').onclick=()=>{D.close();m?seen(t):step(t)};if($('xE'))$('xE').onclick=()=>details(t,true);$('xD').onclick=()=>{D.close();del(t)};
-  if($('xL'))$('xL').onclick=async e=>{e.target.disabled=true;$('xM').textContent='Looking it up…';try{const r=await info(t,key()),c=merge(all.find(x=>x.id==t.id)||t,r,true);if(r)await save(c);if(D.open)details(c);toast(!key()?'Add your OMDb key in Settings to get IMDb ratings':r?.rating?'Updated '+t.title:'No IMDb rating found')}catch(x){$('xM').textContent=err(x);e.target.disabled=false}}}}
+ else{if($('xS'))$('xS').onclick=()=>{D.close();m?seen(t):step(t)};if($('xE'))$('xE').onclick=()=>details(t,true);$('xD').onclick=()=>{D.close();del(t)};if($('xF'))$('xF').onclick=()=>fix(t);
+  if($('xL'))$('xL').onclick=async e=>{e.target.disabled=true;$('xM').textContent='Looking it up…';try{const r=await info(t,key()),c=merge(all.find(x=>x.id==t.id)||t,r,true);if(!r&&key()){fix(t,{note:'Nothing found under this title.'});return}if(r)await save(c);if(D.open)details(c);toast(!key()?'Add your OMDb key in Settings to get IMDb ratings':r?.rating?'Updated '+t.title:'No IMDb rating found')}catch(x){$('xM').textContent=err(x);e.target.disabled=false}}}}
+
+/* picking the right title by hand */
+const imdb=t=>/^tt\d+$/.test(t.imdb||'')?'https://www.imdb.com/title/'+t.imdb+'/':'https://www.imdb.com/find/?q='+encodeURIComponent(((t.original||t.title||'')+' '+(t.year||'')).trim());
+function lost(){return all.filter(t=>!t.feed&&!t.imdb&&!t.poster&&!t.asis&&!t.seasons?.length&&t.status!='watched')}
+function fixAll(){const l=lost();if(l.length)fix(l[0],{note:l.length>1?l.length+' titles left to fix.':'',next:fixAll})}
+function fix(t,o={}){
+ const old=t.id?all.find(x=>x.id==t.id):null,D=$('d'),q0=[t.title,t.year].filter(Boolean).join(' ');let run=0;
+ $('dB').innerHTML=`<div class="top"><h2>Find the right title</h2><button data-x>Close</button></div>${o.note?`<p class="small soft">${esc(o.note)}</p>`:''}${o.img?`<img class="seen" src="${esc(o.img)}" alt="Your screenshot">`:''}${o.text?`<p class="small soft">You shared: “${esc(o.text)}”</p>`:''}
+ <label for="fQ">Title, or a link from IMDb<input id="fQ" value="${esc(q0)}" autocapitalize="off" autocorrect="off" spellcheck="false" enterkeyhint="search"></label>
+ <div class="row"><button class="hot" id="fS">Search</button><a class="btn" id="fI" target="_blank" rel="noopener">Open IMDb</a></div><p id="fM" role="status" class="small soft"></p><div class="res" id="fR"></div>
+ <p class="small soft">Not in the results? On IMDb, open the right page, share it, copy the link and paste it above.</p>
+ <div class="row">${old||t.title?`<button id="fK">${old?'Keep as it is':'Add as typed'}</button>`:''}${old||o.drop?`<button id="fD">${old?'Delete':'Discard'}</button>`:''}</div>`;
+ const end=(x,id)=>{D.close();if(x)o.done?.(x,id);else o.drop?.();o.next?.()},tell=m=>{if($('fM'))$('fM').textContent=m};
+ const find=async()=>{const q=$('fQ').value.trim(),me=++run;$('fR').innerHTML='';if(!q){$('fQ').focus();return}if(!key()){tell('Add your OMDb key in Settings first, or use Edit to fill it in by hand.');return}
+  tell('Searching…');let l;try{l=await search(q,key())}catch(e){if(me==run)tell(err(e));return}if(me!=run||!$('fR'))return;
+  tell(l.length?'Tap the right one.':/\btt\d{6,}/.test(q)?'OMDb doesn’t have this page yet. You can keep it and fill it in with Edit.':'Nothing found. Try the original title, or paste the IMDb link.');
+  for(const c of l){const b=document.createElement('button');b.className='hit';b.innerHTML=`<span>${art(c)}</span><span><b>${esc(c.title)}</b><br><span class="small soft">${esc([c.year,c.kind=='series'?'Series':'Movie'].filter(Boolean).join(', '))}</span></span>`;b.onclick=()=>pick(c);$('fR').append(b)}};
+ const pick=async c=>{for(const b of $('fR').children)b.disabled=true;tell('Getting the details…');let r;try{r=await info({kind:c.kind,imdb:c.imdb,title:'',year:c.year},key())}catch(e){tell(err(e));for(const b of $('fR').children)b.disabled=false;return}
+  const x={original:'',genres:[],summary:'',poster:'',rating:null,runtime:null,...c,...r,kind:r?.kind||c.kind,title:r?.title||c.title,verified:!!r?.rating};x.poster||=c.poster;delete x.fix;
+  if(x.kind=='series'){x.s=old?.s||1;x.e=old?.e||1}
+  const twin=all.find(y=>y.id!=t.id&&same(y,x));
+  if(twin){if(old){queue('t',old.id,null);toast(x.title+' was already on your list. This copy is deleted.',()=>save(old))}else toast(x.title+' is already on your list');return end(twin,twin.id)}
+  if(old){if(!await save({...x,id:old.id,where:old.where||'',status:old.status,added:old.added,watchedAt:old.watchedAt??null}))return;toast('Now '+x.title,()=>save(old));end(x,old.id)}
+  else{const id=await store(x);if(id){toast('Added '+x.title);end(x,id)}}};
+ $('fS').onclick=find;$('fQ').onkeydown=e=>{if(e.key=='Enter')find()};$('fI').href=imdb(t);$('fQ').oninput=()=>{const q=$('fQ').value.trim();$('fI').href=imdb(q?{title:q}:t);if(/\btt\d{7,}/.test(q))find()};
+ if($('fK'))$('fK').onclick=async()=>{const x={genres:[],summary:'',poster:'',...t,asis:true};if(old){await save({...old,asis:true});end(old,old.id)}else{const id=await store(x);if(id)end(x,id)}};
+ if($('fD'))$('fD').onclick=()=>{if(old)del(old);end(null)};
+ if(!D.open)D.showModal();D.scrollTop=0;if(q0&&key())find()}
+/* titles saved before the lookup got better, or while offline: tried once more, quietly */
+let repairing=false;const tried=J('tried',{});
+async function repair(){if(repairing||busy||!key())return;repairing=true;try{for(const t of lost()){const k=t.id+'|'+t.title;if(tried[k])continue;const r=await info(t,key());tried[k]=1;K('tried',tried);const c=all.find(x=>x.id==t.id);if(r&&c){const x=merge(c,r,true);if(!all.some(y=>y.id!=x.id&&same(y,x)))await save(x)}}}catch{}repairing=false}
 
 /* screenshots are read on the phone */
 let reader;const key=()=>conf?.omdb||'';
@@ -101,23 +132,27 @@ async function readText(f){const w=await ocr(),b=await createImageBitmap(f),c=do
   const t=(await w.recognize(c)).data.text;first||=t;if(parse(t).length){b.close();return t}}
  b.close();return first}
 const say=m=>$('st').textContent=m;
-function result(t,note,btn){const e=document.createElement('div');e.innerHTML=`<div>${art(t)}</div><div><b>${esc(t.title)}</b><br><span class="small soft">${esc(note)}</span></div>`;if(btn){const b=document.createElement('button');b.textContent='Add anyway';b.onclick=async()=>{b.disabled=true;if(await store(t))b.textContent='Added';else b.disabled=false};e.append(b)}$('res').append(e)}
-async function store(t){const n={...t,id:newId(t,i=>all.some(x=>x.id==i)),where:t.where||'',status:'want',added:Date.now()};if(n.kind=='series'){n.s=n.s||1;n.e=n.e||1}return save(n)}
+let shots=[];
+function result(t,note,acts=[],img){const e=document.createElement('div'),set=(t,note,acts=[])=>{e.innerHTML=`<div>${img&&!pic(t)?`<img class="art" src="${img}" alt="">`:art(t)}</div><div><b>${esc(t.title)}</b><br><span class="small soft">${esc(note)}</span></div><div class="acts"></div>`;for(const[l,f]of acts){const b=document.createElement('button');b.textContent=l;b.onclick=()=>f(set,b);e.lastChild.append(b)}};set(t,note,acts);$('res').append(e)}
+const change=id=>['Change',()=>{const t=all.find(x=>x.id==id);t?details(t):toast('It’s no longer on your list')}];
+const anyway=x=>['Add anyway',async(set,b)=>{b.disabled=true;const id=await store(x);if(id)set(x,'Added',[change(id)]);else b.disabled=false}];
+const findIt=(t,img)=>['Find it',set=>fix((t.id&&all.find(x=>x.id==t.id))||t,{img,done:(x,id)=>set(x,x.rating?'Added, IMDb '+x.rating:'Added',[change(id)]),drop:()=>set(t,'Not added')})];
+async function store(t){const n={...t,id:newId(t,i=>all.some(x=>x.id==i)),where:t.where||'',status:'want',added:Date.now()};delete n.fix;if(n.kind=='series'){n.s=n.s||1;n.e=n.e||1}return await save(n)&&n.id}
 async function run(files,text){
  if(busy)return;if(!conf)return settings();if(!ready){say('Your list hasn’t loaded yet. Try again in a moment.');return}
- busy={};$('stop').hidden=false;$('go').disabled=$('files').disabled=true;$('res').innerHTML='';let got=[],n=0,miss=0,warn='';
+ busy={};$('stop').hidden=false;$('go').disabled=$('files').disabled=true;$('res').innerHTML='';shots.forEach(URL.revokeObjectURL);shots=[];let got=[],n=0,miss=0,warn='';
  try{
-  for(let i=0;i<files.length&&!busy.off;i++){say(files.length==1?'Reading your screenshot…':`Reading screenshot ${i+1} of ${files.length}…`);let t=[];try{t=parse(await readText(files[i]))}catch(e){console.error(e)}if(t.length)got.push(...t);else miss++}
+  for(let i=0;i<files.length&&!busy.off;i++){say(files.length==1?'Reading your screenshot…':`Reading screenshot ${i+1} of ${files.length}…`);let t=[];try{t=parse(await readText(files[i]))}catch(e){console.error(e)}const img=URL.createObjectURL(files[i]);shots.push(img);if(t.length)got.push(...t.map(x=>({...x,img})));else{miss++;result({title:'No title found'},'In this screenshot',[findIt({title:''},img)],img)}}
   if(text){const p=parse(text);got.push(...p.length?p:text.split('\n').map(x=>x.trim()).filter(x=>x&&x.length<90).slice(0,25).map(title=>({title,original:'',year:null,kind:tab=='s'?'series':'movie',any:true})))}
   const min=+(list.settings.min??6);
-  for(let i=0;i<got.length&&!busy.off;i++){const{any,...t}=got[i];say(`Looking up ${i+1} of ${got.length}…`);let c=null;
+  for(let i=0;i<got.length&&!busy.off;i++){const{any,img,...t}=got[i];say(`Looking up ${i+1} of ${got.length}…`);let c=null;
    if(!warn||t.kind=='series')try{c=await info(t,key());if(!c&&any)c=await info({...t,kind:t.kind=='movie'?'series':'movie'},key())}catch(e){warn=' '+err(e)}
-   const x=merge({genres:[],summary:'',poster:'',...t,verified:!!t.rating},c,true);if(any&&c)x.title=c.title;if(!x.title){miss++;continue}
+   const x=merge({genres:[],summary:'',poster:'',...t,verified:!!t.rating},c,true);if(any&&c)x.title=c.title;if(!x.title){miss++;result({title:'Page not found'},t.imdb||'',[findIt({title:t.imdb||''})]);continue}
    const old=find(x);if(old){if(x.rating&&old.kind=='movie'&&!old.feed&&(!old.verified||old.rating!=x.rating)){await save({...old,rating:x.rating,verified:true});result(old,'Already on your list, rating updated to '+x.rating)}else result(old,'Already on your list')}
-   else if(x.kind=='movie'&&x.rating&&x.rating<min)result(x,`IMDb ${x.rating}, below your minimum`,true);
-   else if(any&&!c)result(x,key()||x.kind=='series'?'Not found, check the spelling':'Not looked up: no OMDb key yet',true);
-   else if(await store(x)){n++;result(x,x.kind=='series'?'Added':x.rating?'Added, IMDb '+x.rating:'Added without a rating')}}
-  say((busy.off?'Stopped. ':'')+(n?`Added ${n}.`:'Nothing new added.')+(miss?` No title found in ${miss} of them. Type it above.`:'')+(warn||(got.length&&!key()?' Add your OMDb key in Settings to get IMDb ratings.':'')));$('txt').value='';
+   else if(x.kind=='movie'&&x.rating&&x.rating<min)result(x,`IMDb ${x.rating}, below your minimum`,[anyway(x)],img);
+   else if(any&&!c)result(x,key()||x.kind=='series'?'Not found, check the spelling':'Not looked up: no OMDb key yet',key()?[findIt(t)]:[anyway(x)]);
+   else{const id=await store(x);if(id){n++;const none=!c&&key();result(x,none?'Added, but not found on IMDb':x.kind=='series'?'Added':x.rating?'Added, IMDb '+x.rating:'Added without a rating',[none?findIt({...x,id},img):change(id)],img)}}}
+  say((busy.off?'Stopped. ':'')+(n?`Added ${n}.`:'Nothing new added.')+(miss?` No title found in ${miss}: tap “Find it”.`:'')+(warn||(got.length&&!key()?' Add your OMDb key in Settings to get IMDb ratings.':'')));$('txt').value='';
  }catch(e){say(err(e))}
  busy=null;$('stop').hidden=true;$('go').disabled=$('files').disabled=false;$('files').value='';draw()}
 async function resync(){const was=synced;$('refresh').disabled=true;try{await flush();await gh('/dispatches',{method:'POST',body:'{"event_type":"sync"}'});$('sNote').textContent='Syncing. This takes a minute or two.';for(let i=0;i<20;i++){await new Promise(r=>setTimeout(r,12000));const s=await gh('/contents/shows.json',{},1).catch(()=>null);if(s&&s.synced!=was){shows(s);use();break}}if(synced==was)$('sNote').textContent='The sync hasn’t finished. Look at the Actions tab of your private repository.'}catch{$('sNote').textContent='The sync couldn’t be started. Check your connection.'}$('refresh').disabled=false}
@@ -145,7 +180,7 @@ function settings(){
 
 /* events */
 document.addEventListener('click',e=>{const g=k=>e.target.closest(`[data-${k}]`),by=k=>all.find(t=>t.id==g(k).dataset[k]);
- if(g('set'))settings();else if(g('copy'))navigator.clipboard?.writeText(g('copy').dataset.copy).then(()=>toast('Copied'));else if(g('drop'))queue('i',g('drop').dataset.drop,1);else if(g('keep')){const x=list.inbox.find(i=>i.id==g('keep').dataset.keep);if(x){if(!find(x.item))store(x.item);queue('i',x.id,1);toast('Added '+x.item.title)}}else if(g('x'))e.target.closest('dialog').close();else if(g('add'))openAdd();else if(g('next')){skip++;drawPick()}else if(g('seen')){const t=by('seen');if(t)seen(t)}else if(g('step')){const t=by('step');if(t)step(t)}else if(g('open')){const t=by('open');if(t)details(t,false)}});
+ if(g('set'))settings();else if(g('copy'))navigator.clipboard?.writeText(g('copy').dataset.copy).then(()=>toast('Copied'));else if(g('drop'))queue('i',g('drop').dataset.drop,1);else if(g('keep')){const x=list.inbox.find(i=>i.id==g('keep').dataset.keep);if(x){if(!find(x.item))store(x.item);queue('i',x.id,1);toast('Added '+x.item.title)}}else if(g('fixall'))fixAll();else if(g('find')){const x=list.inbox.find(i=>i.id==g('find').dataset.find);if(x)fix({title:''},{text:x.text,done:()=>queue('i',x.id,1),drop:()=>queue('i',x.id,1)})}else if(g('x'))e.target.closest('dialog').close();else if(g('add'))openAdd();else if(g('next')){skip++;drawPick()}else if(g('seen')){const t=by('seen');if(t)seen(t)}else if(g('step')){const t=by('step');if(t)step(t)}else if(g('open')){const t=by('open');if(t)details(t,false)}});
 function openAdd(){if(!conf)return settings();$('min').value=String(list?.settings?.min??6);if(!busy){say('');$('res').innerHTML=''}$('a').showModal()}
 $('add').onclick=()=>openAdd();$('sq').oninput=drawShows;$('tM').onclick=()=>go('m');$('tS').onclick=()=>go('s');
 $('files').onchange=e=>{const f=[...e.target.files];if(f.length)run(f,'')};

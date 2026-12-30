@@ -59,7 +59,8 @@ dialog::backdrop{background:#120105cc}
 .top{display:flex;gap:12px;align-items:start;justify-content:space-between}.top button{flex:none}
 .drop{display:grid;place-items:center;text-align:center;gap:4px;background:var(--paper);color:var(--dark);border-radius:14px;padding:26px 16px;cursor:pointer;font-weight:700;position:relative}
 .drop input{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}.drop:focus-within{outline:3px solid var(--ink);outline-offset:2px}
-.res{display:grid;gap:10px}.res>div{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}.res .art{border-radius:5px}.res .blank{font-size:0}
+.res{display:grid;gap:10px}.res>div,.hit{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}.res .art{border-radius:5px}.res .blank{font-size:0}.hit{background:none;text-align:left;font-weight:400;padding:4px 0;width:100%}.hit:hover{background:var(--lift)}.acts{display:flex;gap:6px}
+.btn{display:grid;place-items:center;min-height:44px;border-radius:10px;padding:8px 16px;font-weight:700;background:var(--lift);text-decoration:none}.seen{max-width:100%;max-height:220px;border-radius:10px;justify-self:center}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #d .hero{display:grid;grid-template-columns:130px minmax(0,1fr);gap:16px}#d .hero .art{border-radius:8px}
 #toast{position:fixed;inset:auto 16px 92px;margin:auto;max-width:460px;background:var(--paper);color:var(--dark);border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:5;font-weight:600}
@@ -99,4 +100,4 @@ ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);
 <dialog id="d" aria-label="Details"><div class="pad" id="dB"></div></dialog>
 <dialog id="c" aria-label="Settings"><div class="pad" id="cB"></div></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
-<script type="module" src="app.js"></script></body></html>
+<script type="module" src="app.js?v=2"></script></body></html>
