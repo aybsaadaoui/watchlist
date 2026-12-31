@@ -1,4 +1,4 @@
-import{parse}from'./parse.mjs?v=20';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=20';
+import{parse}from'./parse.mjs?v=21';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=21';
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
@@ -210,9 +210,14 @@ function duoClick(e){const g=k=>e.target.closest(`[data-${k}]`),at=(s,f)=>{f();k
  if(x=g('pick')){const k=x.dataset.pick,id=x.dataset.id;at(`[data-strip="${k}"]`,()=>{duo[k]=duo[k]==id?'':id;duo.more=6;duo.at={}});$('duo').querySelector(`[data-pick="${k}"][data-id="${CSS.escape(duo[k])}"]`)?.focus({preventScroll:true})}
  else if(x=g('at')){const k=g('pair').dataset.pair;at(`[data-pair="${CSS.escape(k)}"]`,()=>duo.at[k]=+x.dataset.at)}else if(g('send')){const p=plans[g('pair').dataset.pair];if(p)sendPlan(p)}else if(g('more'))at('',()=>duo.more+=10)
  else if(x=g('room')){duo.room=x.dataset.room;duo.at={};saveDuo();drawDuo()}}
-// today's times of one film, cinema by cinema
-function timesOf(id){if(!times)return'';const now=stamp(new Date),l=Object.entries(times.rooms).sort((a,b)=>roomName(a[1]).localeCompare(roomName(b[1]))).map(([c,r])=>{const s=(times.shows[c]?.[id.slice(5)]||[]).filter(s=>s.startsWith(today())&&s.slice(0,16)>=now);return s.length?`<p class="small"><b>${esc(roomName(r))}</b><br>${['VF','VO',''].map(k=>[k,[...new Set(s.filter(x=>x.slice(17,19)==k).map(x=>x.slice(11,16)))]]).filter(x=>x[1].length).map(([k,v])=>`${k} ${v.map(esc).join(', ')}`).join('<br>')}</p>`:''}).filter(Boolean);
- return l.length?`<details><summary>Times today</summary><div style="display:grid;gap:10px;margin-top:8px">${l.join('')}</div></details>`:''}
+// the times of one film, cinema by cinema: a day at a time, first the next day that has any
+let filmDay={};
+function timesOf(id){if(!times)return'';const now=stamp(new Date),R=Object.entries(times.rooms).map(([c,r])=>[roomName(r),(times.shows[c]?.[id.slice(5)]||[]).filter(s=>s.slice(0,16)>=now)]).filter(x=>x[1].length).sort((a,b)=>a[0].localeCompare(b[0])),days=[...new Set(R.flatMap(x=>x[1].map(s=>s.slice(0,10))))].sort();if(!days.length)return'';
+ if(filmDay.id!=id)filmDay={id};const day=days.includes(filmDay.d)?filmDay.d:days[0],nm=d=>d==dayN(0)?'Today':d==dayN(1)?'Tomorrow':new Date(d+'T12:00').toLocaleDateString(undefined,{weekday:'short',day:'numeric'});
+ const l=R.map(([n,s])=>[n,s.filter(x=>x.startsWith(day))]).filter(x=>x[1].length).map(([n,s])=>`<p class="small"><b>${esc(n)}</b><br>${['VF','VO',''].map(k=>[k,[...new Set(s.filter(x=>x.slice(17,19)==k).map(x=>x.slice(11,16)))]]).filter(x=>x[1].length).map(([k,v])=>`${k} ${v.map(esc).join(', ')}`).join('<br>')}</p>`);
+ return`<details id="fT" ${filmDay.open?'open':''}><summary>Times ${esc(day<=dayN(1)?dayName(day).toLowerCase():dayName(day))}</summary><div style="display:grid;gap:10px;margin-top:8px">${days[0]>today()?'<p class="small soft">No more times today.</p>':''}<div class="chips">${days.map(d=>`<button data-fday="${esc(d)}" aria-pressed="${d==day}" class="small ${d==day?'hot':''}">${esc(nm(d))}</button>`).join('')}</div>${l.join('')}</div></details>`}
+$('dB').addEventListener('click',e=>{const b=e.target.closest('[data-fday]');if(!b)return;filmDay.d=b.dataset.fday;filmDay.open=true;$('fT').outerHTML=timesOf(filmDay.id);$('fT').querySelector('[aria-pressed=true]').focus({preventScroll:true})});
+$('dB').addEventListener('toggle',e=>{if(e.target.id=='fT')filmDay.open=e.target.open},true);
 
 /* details */
 function details(t,edit){
