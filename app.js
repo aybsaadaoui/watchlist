@@ -1,4 +1,4 @@
-import{parse}from'./parse.mjs?v=16';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=16';
+import{parse}from'./parse.mjs?v=17';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=17';
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
@@ -262,8 +262,11 @@ const pack=c=>'WL1-'+b64(JSON.stringify(c)),unpack=s=>{try{const c=JSON.parse(un
 const slug=n=>n.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,30)||[...n].map(c=>c.codePointAt(0).toString(36)).join('').slice(0,30);
 async function person(){const n=$('cN').value.trim().slice(0,40),who=n&&slug(n),say=m=>{if($('cPm'))$('cPm').textContent=m};if(!who||!WHO.test(who)){$('cN').focus();return}
  $('cP').disabled=true;say('Creating the list…');
- try{const p=`/contents/people/${who}/list.json`,old=await gh(p).catch(e=>{if(e.status==404)return null;throw e});if(!old)await gh(p,{method:'PUT',body:JSON.stringify({message:'new list [skip ci]',content:b64(JSON.stringify({name:n,titles:{},settings:{min:6},inbox:[]},null,1))})});
-  const code=pack({repo:conf.repo,token:conf.token,omdb:key(),who,name:n});if(!$('cPr'))return;say(old?`${n}’s list was already there. This code opens it again.`:`${n}’s list is ready.`);$('cPr').hidden=false;
+ try{const p=`/contents/people/${who}/list.json`,old=await gh(p).catch(e=>{if(e.status==404)return null;throw e});let first=0;
+  if(!old){const q='/contents/people/starter.json',s=await gh(q).catch(e=>{if(e.status==404)return null;throw e}),titles=s?JSON.parse(un64(s.content)).titles||{}:{};first=Object.keys(titles).length;   // titles prepared for this person: used once
+   await gh(p,{method:'PUT',body:JSON.stringify({message:'new list [skip ci]',content:b64(JSON.stringify({name:n,titles,settings:{min:6},inbox:[]},null,1))})});
+   if(s)await gh(q,{method:'DELETE',body:JSON.stringify({message:'starter used [skip ci]',sha:s.sha})}).catch(()=>{})}
+  const code=pack({repo:conf.repo,token:conf.token,omdb:key(),who,name:n});if(!$('cPr'))return;say(old?`${n}’s list was already there. This code opens it again.`:`${n}’s list is ready${first?`, with ${first} titles in it`:''}.`);$('cPr').hidden=false;
   $('cPs').onclick=async()=>{if(navigator.share)try{await navigator.share({text:code});return}catch(e){if(e.name=='AbortError')return}navigator.clipboard?.writeText(code).then(()=>toast('Code copied'))};
   $('cPc').onclick=()=>navigator.clipboard?.writeText(code).then(()=>toast('Code copied'))}
  catch(e){say(e.status==401||e.status==403?'GitHub refused. Check your token.':'That didn’t work. Check your connection and try again.')}if($('cP'))$('cP').disabled=false}
