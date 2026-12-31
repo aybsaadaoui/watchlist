@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <title>My watchlist</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'wasm-unsafe-eval';worker-src 'self' blob:;style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;font-src https://fonts.gstatic.com;img-src 'self' data: blob: https://m.media-amazon.com https://static.tvmaze.com;connect-src 'self' data: https://api.github.com https://www.omdbapi.com https://api.tvmaze.com">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'wasm-unsafe-eval';worker-src 'self' blob:;style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;font-src https://fonts.gstatic.com;img-src 'self' data: blob: https://m.media-amazon.com https://static.tvmaze.com https://*.acsta.net;connect-src 'self' data: https://api.github.com https://www.omdbapi.com https://api.tvmaze.com">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#3b0914">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Watchlist">
 <link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-192.png">
@@ -51,7 +51,7 @@ a{color:inherit}
 .prog{height:8px;border-radius:4px;background:var(--deep);overflow:hidden}.prog i{display:block;height:100%;background:var(--hot)}
 .bare{grid-template-columns:minmax(0,1fr)}.end{list-style:none;margin:0;padding:0;columns:2 150px}.end button{background:none;padding:6px 0;text-align:left;font-weight:400;min-height:44px}summary{cursor:pointer;font:400 32px/1.4 'League Gothic',Impact,sans-serif;margin-top:28px}
 .bar{position:fixed;inset:auto 0 0;background:var(--deep);max-width:none;display:flex;justify-content:center;gap:8px;padding-block:10px calc(10px + env(safe-area-inset-bottom,0px));z-index:2}
-.bar button{flex:1 1 0;max-width:220px;min-height:52px;background:none}.bar [aria-pressed=true]{background:var(--lift)}.bar .hot{background:var(--hot)}
+.bar button{flex:1 1 0;max-width:220px;min-height:52px;background:none;padding-inline:4px}.bar [aria-pressed=true]{background:var(--lift)}.bar .hot{background:var(--hot)}
 dialog{border:0;padding:0;background:var(--bg);color:var(--ink);width:min(560px,100%);max-width:100%;max-height:92%;margin:auto auto 0;border-radius:18px 18px 0 0;overflow-y:auto}
 @media(min-width:640px){dialog{margin:auto;border-radius:18px}}
 dialog::backdrop{background:#120105cc}
@@ -60,7 +60,7 @@ dialog::backdrop{background:#120105cc}
 .drop{display:grid;place-items:center;text-align:center;gap:4px;background:var(--paper);color:var(--dark);border-radius:14px;padding:26px 16px;cursor:pointer;font-weight:700;position:relative}
 .drop input{position:absolute;inset:0;opacity:0;height:100%;cursor:pointer}.drop:focus-within{outline:3px solid var(--ink);outline-offset:2px}
 .res{display:grid;gap:10px}.res>div,.hit{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center}.res .art{border-radius:5px}.res .blank{font-size:0}.hit{background:none;text-align:left;font-weight:400;padding:4px 0;width:100%}.hit:hover{background:var(--lift)}.acts{display:flex;gap:6px}
-.btn{display:grid;place-items:center;min-height:44px;border-radius:10px;padding:8px 16px;font-weight:700;background:var(--lift);text-decoration:none}.seen{max-width:100%;max-height:220px;border-radius:10px;justify-self:center}
+.btn{display:grid;place-items:center;min-height:44px;border-radius:10px;padding:8px 16px;font-weight:700;background:var(--lift);text-decoration:none}.btn.hot{background:var(--hot)}.seen{max-width:100%;max-height:220px;border-radius:10px;justify-self:center}
 .two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 #d .hero{display:grid;grid-template-columns:130px minmax(0,1fr);gap:16px}#d .hero .art{border-radius:8px}
 #toast{position:fixed;inset:auto 16px 92px;margin:auto;max-width:460px;background:var(--paper);color:var(--dark);border-radius:12px;padding:8px 8px 8px 16px;display:flex;align-items:center;justify-content:space-between;gap:10px;z-index:5;font-weight:600}
@@ -71,6 +71,10 @@ ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);
 /* your rating */
 .rate{display:flex;align-items:center;justify-content:space-between;min-height:44px}.rate button{background:none;color:var(--soft);font-weight:600;padding-inline:8px 0}
 .stars{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));max-width:440px;margin-inline:-3px}.stars button{background:none;padding:0;display:grid;place-items:center;border-radius:6px;-webkit-tap-highlight-color:transparent}.stars svg{width:min(100%,32px);fill:none;stroke:var(--soft);stroke-width:1.4;stroke-linejoin:round}.stars .on svg{fill:#f5c518;stroke:#f5c518}
+/* cinema */
+.film{display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;padding:16px 0;border-top:1px solid #7a2c3a}.film .art{border-radius:8px}.film>:first-child{position:relative;background:none;padding:0;min-height:0;font-weight:400;align-self:start}
+.film .no{position:absolute;left:0;top:0;min-width:30px;padding:3px 7px 1px;text-align:center;background:var(--paper);color:var(--dark);border-radius:8px 0;font:400 24px/1 "League Gothic",Impact,sans-serif}
+.film .in{display:grid;gap:4px;align-content:start}.film .in>button{background:none;padding:0;text-align:left;min-height:0}.film .big{font:400 30px/1 "League Gothic",Impact,sans-serif}.film .in .row{margin-top:6px}.film .in .row>*{flex:0 1 auto}
 /* page of one series */
 #page .h1 button{padding-inline:0 12px}#page .hero{display:flex;gap:16px;margin-bottom:16px}#page .hero>:first-child:not(:last-child){flex:0 0 120px}#page .hero .art{border-radius:8px}#page h1{font-size:40px;padding:0 0 8px}
 .next{background:var(--paper);color:var(--dark);border-radius:14px;padding:16px;margin-top:16px;display:grid;gap:8px}.next button{background:var(--dark);color:var(--paper)}.next .hot{background:var(--hot);color:#250309}.clip{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}
@@ -97,9 +101,13 @@ ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);
  <p class="soft small" id="sNote" role="status" style="margin:12px 0"></p><button id="accept" hidden>Accept what MyEpisodes shows</button>
  <div id="shows"></div><button id="refresh" style="margin-top:20px">Sync with MyEpisodes now</button>
 </section>
+<section id="cinema" hidden>
+ <div class="h1"><h1>Cinema</h1><button data-set>Settings</button></div>
+ <div id="films"></div>
+</section>
 <section id="page" hidden></section>
 </main>
-<nav class="bar"><button id="tM" aria-pressed="true">Movies</button><button id="add" class="hot">Add</button><button id="tS" aria-pressed="false">Series</button></nav>
+<nav class="bar"><button id="tM" aria-pressed="true">Movies</button><button id="add" class="hot">Add</button><button id="tS" aria-pressed="false">Series</button><button id="tC" aria-pressed="false">Cinema</button></nav>
 <dialog id="a" aria-label="Add to your list"><div class="pad">
  <div class="top"><h2 id="aT">Add to your list</h2><button data-x>Close</button></div>
  <label class="drop" id="drop"><span>Choose screenshots</span><span class="small" style="font-weight:400">From IMDb. Pick several at once.</span><input id="files" type="file" accept="image/*" multiple></label>
@@ -111,4 +119,4 @@ ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);
 <dialog id="d" aria-label="Details"><div class="pad" id="dB"></div></dialog>
 <dialog id="c" aria-label="Settings"><div class="pad" id="cB"></div></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
-<script type="module" src="app.js?v=10"></script></body></html>
+<script type="module" src="app.js?v=11"></script></body></html>
