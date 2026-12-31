@@ -1,4 +1,4 @@
-import{parse}from'./parse.mjs?v=19';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=19';
+import{parse}from'./parse.mjs?v=20';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=20';
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
@@ -188,7 +188,9 @@ function drawDuo(){
  const o=them(),now=stamp(new Date),T0=dayN(0),T1=dayN(1),days=[...new Set([T0,T1,...Object.values(times.shows).flatMap(r=>Object.values(r).flatMap(l=>l.map(s=>s.slice(0,10))))])].filter(d=>d>=T0).sort(),day=days.includes(duo.day)?duo.day:T0,R=Object.entries(times.rooms).sort((a,b)=>roomName(a[1]).localeCompare(roomName(b[1])));if(!times.rooms[duo.room])duo.room=R[0]?.[0];
  const room=duo.room,A=offer(room,day,now,ms(),o.l),B=offer(room,day,now,o.l,ms());if(!A.some(x=>x.id==duo.a))duo.a='';if(!B.some(x=>x.id==duo.b))duo.b='';
  const sc={};for(const s of $('duo').querySelectorAll('.strip'))sc[s.dataset.strip]=s.scrollLeft;
- const sel=(k,l,v,name)=>`<select data-duo="${k}" aria-label="${name}">${l.map(([i,n])=>`<option value="${esc(i)}" ${i==v?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
+ if(!$('duoF'))$('duo').innerHTML=`<div class="duoF" id="duoF">${[['room','Cinema'],['day','Day'],['lang','Language'],['who','With']].map(([k,n])=>`<select data-duo="${k}" aria-label="${n}"></select>`).join('')}</div><div id="duoB"></div>`;
+ // a menu stays the same element: on the iPhone, replacing it while it is open leaves its list on the screen
+ const sel=(k,l,v)=>{const e=$('duoF').querySelector(`[data-duo=${k}]`),h=l.map(([i,n])=>`<option value="${esc(i)}">${esc(n)}</option>`).join('');if(e.was!=h){e.innerHTML=h;e.was=h}if(e.value!=v)e.value=v;e.hidden=l.length<2};
  const strip=(k,who,l,v)=>`<h2 style="margin:18px 0 6px">${esc(who)}</h2><div class="strip" data-strip="${k}"><button data-pick="${k}" data-id="" aria-pressed="${!v}"><span class="art blank">Any film</span><span class="t">Suggest</span></button>${l.map(x=>`<button data-pick="${k}" data-id="${esc(x.id)}" aria-pressed="${v==x.id}">${art({...x.f,id:''})}<span class="t">${esc(x.f.title)}</span><span class="soft">${rate({...x.f,verified:true})}${x.own?', on '+(k=='a'?'your':'the')+' list':''}</span></button>`).join('')}</div>`;
  const G=fits(A,B,duo.a,duo.b);plans={};
  const lane=(c,who,x,s,z,len)=>`<div class="lane ${c}"><p><span><b>${esc(who)}</b> ${esc(x.f.title)}${s.l?` <span class="small">${esc(s.l)}</span>`:''}</span><span>${clock(s.t)} – ${clock(s.t+x.f.runtime)}</span></p><div class="track"><i style="margin-left:${(s.t-z)/len*100}%;width:${x.f.runtime/len*100}%"></i></div></div>`;
@@ -196,8 +198,8 @@ function drawDuo(){
   return`<article class="pair" data-pair="${esc(g.k)}"><h3>${esc(waits(p,o.name))}</h3>${lane('a','You',p.x,p.s,z,len)}${lane('b',o.name,p.y,p.u,z,len)}${rest.length?`<div class="chips"><span class="small">Other times</span>${rest.map(([q,j])=>`<button data-at="${j}">${clock(q.s.t)}</button>`).join('')}</div>`:''}<div class="row"><button data-send>Send</button><a class="btn" href="https://www.allocine.fr/seance/salle_gen_csalle=${encodeURIComponent(room)}.html" target="_blank" rel="noopener">Book</a></div></article>`};
  const late=times.day<day&&!times.rooms[room]?.w,none=()=>{if(late&&!A.length&&!B.length)return'<p class="empty">No times for this day yet. They arrive during the night.</p>';if(!A.length||!B.length)return'<p class="empty">Nothing left to choose here. Try another day, language or cinema.</p>';if(duo.a&&duo.a==duo.b)return'<p class="empty">You both picked the same film. Any session works.</p>';
   const else_=R.filter(([c])=>c!=room&&fits(offer(c,day,now,ms(),o.l),offer(c,day,now,o.l,ms()),duo.a,duo.b).length);return`<div class="empty"><p>No two sessions start and end within ${GAP} minutes of each other here.${else_.length?' It works in:':' Try “Any film” for one of you.'}</p>${else_.length?`<div class="chips">${else_.map(([c,r])=>`<button data-room="${esc(c)}">${esc(roomName(r))}</button>`).join('')}</div>`:''}</div>`};
- $('duo').innerHTML=`<div class="duoF">${sel('room',R.map(([c,r])=>[c,roomName(r)]),room,'Cinema')}${sel('day',days.map(d=>[d,dayName(d)]),day,'Day')}${sel('lang',[['','Any language'],['VF','French (VF)'],['VO','Original (VO)']],duo.lang||'','Language')}${others.length>1?sel('who',others.map(x=>[x.id,'With '+x.name]),o.id,'With'):''}</div>
- ${times.note?`<p class="small soft" style="margin-top:12px">${esc(times.note)}</p>`:''}${late&&(A.length||B.length)?`<p class="small soft" style="margin-top:12px">The times of this day aren’t complete yet, evenings above all. The rest arrives during the night.</p>`:''}
+ sel('room',R.map(([c,r])=>[c,roomName(r)]),room);sel('day',days.map(d=>[d,dayName(d)]),day);sel('lang',[['','Any language'],['VF','French (VF)'],['VO','Original (VO)']],duo.lang||'');sel('who',others.map(x=>[x.id,'With '+x.name]),o.id);
+ $('duoB').innerHTML=`${times.note?`<p class="small soft" style="margin-top:12px">${esc(times.note)}</p>`:''}${late&&(A.length||B.length)?`<p class="small soft" style="margin-top:12px">The times of this day aren’t complete yet, evenings above all. The rest arrives during the night.</p>`:''}
  ${strip('a','You',A,duo.a)}${strip('b',o.name,B,duo.b)}
  <h2 style="margin:16px 0 0">${G.length?G.length+(duo.a&&duo.b?G.length>1?' matches':' match':G.length>1?' pairs of films':' pair of films'):'No match'}</h2>${G.length?G.slice(0,duo.more).map(card).join(''):none()}${G.length>duo.more?'<button data-more style="width:100%;margin-top:12px">Show more</button>':''}
  <p class="small soft" style="margin-top:16px">Times from ${esc(new Date(times.checked).toLocaleString(undefined,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}))}. End times don’t count ads and trailers. Check the time when you book.</p>`;
@@ -368,7 +370,7 @@ document.addEventListener('click',e=>{const g=k=>e.target.closest(`[data-${k}]`)
   else if(g('all')){const s=+d('all');touched=true;keep(g('all').dataset.n!=null?'[data-pstep]':`[data-sea="${s}"]`,()=>season(t,s))}else if(g('pstep')){touched=true;keep('[data-pstep]',()=>step(t))}
   else if(g('edit'))details(t,false);else if(g('hide')){history.back();del(t)}}});
 addEventListener('popstate',closeShow);
-$('duo').addEventListener('click',duoClick);$('duo').addEventListener('change',e=>{const k=e.target.dataset.duo;if(!k)return;duo[k]=e.target.value;duo.more=6;duo.at={};saveDuo();drawDuo();$('duo').querySelector(`[data-duo="${k}"]`)?.focus({preventScroll:true})});
+$('duo').addEventListener('click',duoClick);$('duo').addEventListener('change',e=>{const k=e.target.dataset.duo;if(!k)return;duo[k]=e.target.value;duo.more=6;duo.at={};saveDuo();drawDuo()});
 $('cF').onclick=()=>{duo.on=false;drawDuo()};$('cD').onclick=()=>{duo.on=true;drawDuo();loadOthers()};
 function openAdd(){if(!conf)return settings();$('min').value=String(list?.settings?.min??6);if(!busy){say('');$('res').innerHTML=''}$('a').showModal()}
 $('add').onclick=()=>openAdd();$('sq').oninput=drawShows;$('tM').onclick=()=>go('m');$('tS').onclick=()=>go('s');$('tC').onclick=()=>go('c');
