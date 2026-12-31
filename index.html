@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'wasm-unsafe-eval';worker-src 'self' blob:;style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;font-src https://fonts.gstatic.com;img-src 'self' data: blob: https://m.media-amazon.com https://static.tvmaze.com https://*.acsta.net;connect-src 'self' data: https://api.github.com https://www.omdbapi.com https://api.tvmaze.com">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0a1a33">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Watchlist">
-<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png?v=24"><link rel="icon" href="icon-192.png?v=24">
+<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png?v=25"><link rel="icon" href="icon-192.png?v=25">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=League+Gothic&display=swap">
 <style>
 :root{--bg:#0a1a33;--deep:#050f20;--lift:#173358;--ink:#eaf3ff;--soft:#a8c4ea;--paper:#d5e6ff;--dark:#081730;--hot:#4da3ff}
@@ -86,6 +86,7 @@ ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);
 /* tickets */
 #tick{padding-top:16px}.left{background:var(--paper);color:var(--dark);border-radius:12px;padding:8px 14px;display:flex;align-items:baseline;gap:8px}.left b{font:400 36px/1 "League Gothic",Impact,sans-serif}
 .tkG{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tk{display:flex;flex-direction:column;gap:4px;background:var(--lift);border-radius:10px;padding:8px;font-size:12px;line-height:1.35}.tk code{font-size:13px;padding:4px 6px;user-select:all;-webkit-user-select:all}
+.tkP{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:start}.tkP button{font-size:14px;padding:8px 12px}
 .tkB{display:grid;grid-template-columns:1fr 1fr 32px;gap:5px;margin-top:auto;padding-top:4px}.tk.off .tkB{grid-template-columns:1fr 32px}.tkB button{font-size:13px;min-height:34px;padding:0;border-radius:8px;background:var(--deep)}.tkB .hot{background:var(--hot)}#tick summary{font-size:26px;margin-top:16px}.tk.off code{opacity:.6;text-decoration:line-through}#tkU{-webkit-appearance:none;appearance:none}
 /* page of one series */
 #page .h1 button{padding-inline:0 12px}#page .hero{display:flex;gap:16px;margin-bottom:16px}#page .hero>:first-child:not(:last-child){flex:0 0 120px}#page .hero .art{border-radius:8px}#page h1{font-size:40px;padding:0 0 8px}
@@ -119,7 +120,7 @@ ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);
  <div id="films"></div><div id="duo" hidden></div>
  <div id="tick" hidden><div id="tkN" class="two"></div>
   <details id="tkF"><summary>Add tickets</summary><div style="display:grid;gap:12px;margin-top:8px"><label for="tkT">Cinema<select id="tkT"><option>Pathé</option><option>UGC</option></select></label>
-   <label for="tkC">Ticket codes, one per line<textarea id="tkC" rows="3" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea></label>
+   <div><label for="tkC">Ticket codes, one per line</label><div class="tkP"><textarea id="tkC" rows="3" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea><button type="button" id="tkV">Paste</button></div></div>
    <label for="tkU">Valid until, if there is a date<input id="tkU" type="date"></label><button class="hot" id="tkA">Add</button><p id="tkM" role="status" class="small"></p></div></details>
   <div id="tkL"></div></div>
 </section>
@@ -137,4 +138,4 @@ ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);
 <dialog id="d" aria-label="Details"><div class="pad" id="dB"></div></dialog>
 <dialog id="c" aria-label="Settings"><div class="pad" id="cB"></div></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
-<script type="module" src="app.js?v=24"></script></body></html>
+<script type="module" src="app.js?v=25"></script></body></html>

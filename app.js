@@ -1,4 +1,4 @@
-import{parse}from'./parse.mjs?v=24';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=24';
+import{parse}from'./parse.mjs?v=25';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=25';
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
@@ -185,6 +185,9 @@ function addTickets(){if(!conf)return settings();const say=m=>$('tkM').textConte
  for(const code of codes){if(have.has(plain(code))){twice++;continue}have.add(plain(code));queue('k','tk-'+(now+n).toString(36)+Math.random().toString(36).slice(2,6),{type,code,until,added:now+n,used:null});n++}
  if(n){$('tkC').value='';K('tkLast',{type,until})}say((n?`Added ${n} ${type} ticket${n>1?'s':''}.`:'Nothing added.')+(twice?` ${twice} ${twice>1?'were':'was'} already there.`:''))}
 {const l=J('tkLast',{});if(TK.includes(l.type))$('tkT').value=l.type;if(l.until>=today())$('tkU').value=l.until}   // same cinema and date as the last ticket
+// what was copied goes on a line of its own, under what is there already
+$('tkV').onclick=async()=>{const f=$('tkC'),say=m=>$('tkM').textContent=m;let s;try{s=(await navigator.clipboard.readText()).trim()}catch{say('It couldn’t be pasted. Hold your finger in the field and tap Paste.');return}
+ if(!s)return say('Nothing to paste. Copy the code first.');say('');const was=f.value.trimEnd();f.value=was?was+'\n'+s:s;f.scrollTop=f.scrollHeight};
 $('tkA').onclick=addTickets;$('tkL').addEventListener('click',async e=>{const b=e.target.closest('button'),t=b&&tickets().find(t=>t.id==b.closest('[data-tk]')?.dataset.tk);if(!t)return;const{id,...v}=t,put=x=>queue('k',id,x);
  if(b.dataset.tkcopy!=null)try{await navigator.clipboard.writeText(t.code);toast('Copied '+t.type+' ticket')}catch{toast('It couldn’t be copied. Hold your finger on the code instead')}
  else if(b.dataset.tkuse!=null){put({...v,used:v.used?null:Date.now()});toast(v.used?'Back with the unused tickets':t.type+' ticket used',()=>put(v))}else if(b.dataset.tkdel!=null){put(null);toast('Deleted '+t.type+' ticket',()=>put(v))}});
