@@ -1,4 +1,4 @@
-import{parse}from'./parse.mjs?v=18';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=18';
+import{parse}from'./parse.mjs?v=19';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=19';
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
@@ -132,15 +132,15 @@ function drawPage(){
  ${v?.eps.length?'':`<p class="soft" role="status">${esc(v?'TVmaze has no episode list for this title.':pg.msg)}</p>`}${[...new Set(eps.map(e=>e.s))].map(block).join('')}
  <div class="row" style="margin-top:24px"><a class="btn" href="${imdb({...t,imdb:t.imdb||v?.imdb})}" target="_blank" rel="noopener">Open on IMDb</a>${t.feed?'':'<button data-edit>Edit or fix</button>'}<button data-hide>${t.feed?'Hide show':'Delete'}</button></div>`}
 function drawInbox(){const l=list?.inbox||[],n=lost().length;$('inbox').innerHTML=(n&&key()?`<div class="note"><span class="small">${n==1?'1 title wasn’t':n+' titles weren’t'} found on IMDb.</span><button class="hot" data-fixall style="flex:none">Fix</button></div>`:'')+l.map(x=>`<div class="note"><span class="small">${x.why=='low'?`<b>${esc(x.item.title)}</b> is rated ${esc(x.item.rating)}, below your minimum.`:`No title found in what you shared: “${esc((x.text||'').slice(0,60))}”`}</span><span style="display:flex;gap:6px;flex:none">${x.why=='low'?`<button class="hot" data-keep="${esc(x.id)}">Add</button>`:`<button class="hot" data-find="${esc(x.id)}">Find it</button>`}<button data-drop="${esc(x.id)}">Dismiss</button></span></div>`).join('')}
-function draw(){drawInbox();const w=ms().filter(t=>t.status!='watched');opts($('fWhere'),[...new Set(w.map(t=>t.where).filter(Boolean))].sort(),'Service');opts($('fGenre'),[...new Set(w.flatMap(t=>t.genres||[]))].sort(),'Genre');drawPick();drawWall();drawShows();drawPage();drawCine()}
+function draw(){drawInbox();const w=ms().filter(t=>t.status!='watched');opts($('fWhere'),[...new Set(w.map(t=>t.where).filter(Boolean))].sort(),'Service');opts($('fGenre'),[...new Set(w.flatMap(t=>t.genres||[]))].sort(),'Genre');drawPick();drawWall();drawShows();drawPage();drawCine();drawDuo()}
 function go(t){tab=t;pg=null;touched=false;$('movies').hidden=t!='m';$('cinema').hidden=t!='c';drawPage();drawShows(true);$('tM').setAttribute('aria-pressed',t=='m');$('tS').setAttribute('aria-pressed',t=='s');$('tC').setAttribute('aria-pressed',t=='c');scrollTo(0,0)}
 
 /* cinema: cinema.json is written every night by the robot (cinema.py) */
 let cine=J('cine',null),cineMsg='Loading…';
-async function loadCine(){try{const c=await gh('/contents/cinema.json',{},1);if(c?.films){cine=c;K('cine',c)}}catch(e){cineMsg=e.status==404?'The first list is on its way. Come back tomorrow.':'The list can’t be loaded. Check your connection.'}drawCine()}
+async function loadCine(){loadTimes();if(duo.on)loadOthers();try{const c=await gh('/contents/cinema.json',{},1);if(c?.films){cine=c;K('cine',c)}}catch(e){cineMsg=e.status==404?'The first list is on its way. Come back tomorrow.':'The list can’t be loaded. Check your connection.'}drawCine()}
 // the same film on the list: by IMDb number, else by title when one of the two has no number
 const names=new WeakMap,named=t=>{let n=names.get(t);if(!n)names.set(t,n=[norm(t.title),norm(t.original)].filter(Boolean));return n};
-const mine=f=>{const l=ms(),k=[f.title,f.fr,f.original].map(norm).filter(Boolean);return f.imdb&&l.find(t=>t.imdb==f.imdb)||l.find(t=>!(t.imdb&&f.imdb)&&named(t).some(x=>k.includes(x))&&(!t.year||!f.year||Math.abs(t.year-f.year)<2))};
+const inList=(l,f)=>{const k=[f.title,f.fr,f.original].map(norm).filter(Boolean);return f.imdb&&l.find(t=>t.imdb==f.imdb)||l.find(t=>!(t.imdb&&f.imdb)&&named(t).some(x=>k.includes(x))&&(!t.year||!f.year||Math.abs(t.year-f.year)<2))},mine=f=>inList(ms(),f);
 // the best ones not watched yet
 const unseen=(k,n)=>[...(cine[k]||[]),...(cine.next?.[k]||[])].filter(id=>cine.films[id]&&mine(cine.films[id])?.status!='watched').slice(0,n).sort((a,b)=>cine.films[b].rating-cine.films[a].rating);
 const where=f=>Object.entries(f.at||{}).map(([n,k])=>`<p class="small"><b>${esc(n)}</b> ${Array.isArray(k)?esc(k.join(', ')):`(${+k})`}</p>`).join('');
@@ -151,14 +151,66 @@ function drawCine(){
  const row=(id,i)=>{const f=cine.films[id];if(!f)return'';const t=mine(f),k=esc(id);return`<li class="film"><button data-film="${k}" aria-label="${esc(f.title)}, details">${art({...f,id:''})}<span class="no">${i+1}</span></button><div class="in"><button data-film="${k}"><h3>${esc(f.title)}</h3></button>${f.fr&&norm(f.fr)!=norm(f.title)?`<p class="small soft">${esc(f.fr)}</p>`:''}<p><span class="big">${rate(f)}</span> <span class="small soft">${esc([hm(f.runtime),(f.genres||[]).slice(0,2).join(', ')].filter(Boolean).join(', '))}</span></p>${where(f)}<div class="row">${t?`<span class="small soft">${esc(state(t))}</span>`:`<button data-want="${k}">Add to my list</button>`}</div></div></li>`};
  const top=unseen('top',10),anim=unseen('anim',5),block=(h,l)=>l.length?`<h2 style="margin:28px 0 12px">${h}</h2><ol style="list-style:none;padding:0;gap:0">${l.map(row).join('')}</ol>`:'';
  $('films').innerHTML=`<p class="soft small">New films showing at Pathé and UGC in ${esc(cine.area||'France')}, best IMDb score first, without the ones you’ve watched. Updated ${esc(new Date(cine.checked).toLocaleDateString(undefined,{day:'numeric',month:'long'}))}.${cine.note?' '+esc(cine.note):''}</p>${block('Top '+top.length,top)}${block('Top '+anim.length+' animation',anim)}${top.length||anim.length?'':'<p class="empty">You’ve watched everything on this list.</p>'}`}
-async function want(id){const f=cine?.films[id];if(!f)return;if(!conf)return settings();if(!ready||mine(f))return;const k=await store(film(f));if(k)toast('Added '+f.title,()=>queue('t',k,null))}
+async function want(id){const f=anyFilm(id);if(!f)return;if(!conf)return settings();if(!ready||mine(f))return;const k=await store(film(f));if(k)toast('Added '+f.title,()=>queue('t',k,null))}
 function filmPage(id){
- const f=cine?.films[id];if(!f)return;const t=mine(f),D=$('d'),y=D.open?D.scrollTop:0;
+ const f=anyFilm(id);if(!f)return;const t=mine(f),D=$('d'),y=D.open?D.scrollTop:0;
  $('dB').innerHTML=`<div class="top"><div><h2>${esc(f.title)}</h2>${f.fr&&norm(f.fr)!=norm(f.title)?`<p class="soft">In France: ${esc(f.fr)}</p>`:''}</div><button data-x>Close</button></div><div class="hero"><div>${art({...f,id:''})}</div><div><p style="font:400 52px/1 'League Gothic',Impact,sans-serif">${rate(f)}</p><p class="soft small">IMDb, ${esc((+f.votes||0).toLocaleString())} votes</p><p style="margin-top:8px">${esc([f.year,hm(f.runtime)].filter(Boolean).join(', '))}</p><p class="soft">${esc((f.genres||[]).join(', '))}</p>${f.date?`<p class="small">In cinemas since ${esc(day(f.date))}</p>`:''}${where(f)}</div></div>
- <div class="row"><a class="btn hot" href="https://www.allocine.fr/seance/film-${parseInt(id.slice(5))||''}/" target="_blank" rel="noopener">Showtimes</a>${t?`<button id="xO">${esc(state(t))}</button>`:`<button id="xA">Add to my list</button>`}</div>${stars({mine:t?.mine})}<p>${esc(f.summary)}</p><p><a href="${imdb(f)}" target="_blank" rel="noopener">Open on IMDb</a></p>`;
+ <div class="row"><a class="btn hot" href="https://www.allocine.fr/seance/film-${parseInt(id.slice(5))||''}/" target="_blank" rel="noopener">Showtimes</a>${t?`<button id="xO">${esc(state(t))}</button>`:`<button id="xA">Add to my list</button>`}</div>${timesOf(id)}${stars({mine:t?.mine})}<p>${esc(f.summary||'')}</p><p><a href="${imdb(f)}" target="_blank" rel="noopener">Open on IMDb</a></p>`;
  if(!D.open)D.showModal();D.scrollTop=y;
  if($('xO'))$('xO').onclick=()=>{const u=mine(f);if(u)details(u)};if($('xA'))$('xA').onclick=async()=>{await want(id);if(D.open)filmPage(id)};
  for(const b of $('dB').querySelectorAll('[data-star]'))b.onclick=async()=>{const v=+b.dataset.star,u=mine(f);if(!ready||!conf)return;if(u)await rateIt(u,v);else{const k=await store(film(f)),n=k&&all.find(x=>x.id==k);if(!n)return;if(await save(rated(n,v)))toast(`You rated ${f.title} ${v}. Added to Watched`,()=>queue('t',k,null))}if(D.open){filmPage(id);$('dB').querySelector(`.stars [data-star="${v||1}"]`)?.focus({preventScroll:true})}}}
+
+/* together: two films in the same cinema that start and end within GAP minutes of each other. times.json is written by cinema.py too */
+const GAP=30;let times=J('times',null),others=J('others',[]),timesMsg='Loading the times…',duo={on:false,a:'',b:'',day:'',more:6,at:{},...J('duo',{})};
+const anyFilm=id=>cine?.films[id]||times?.films[id],saveDuo=()=>K('duo',{room:duo.room,lang:duo.lang,who:duo.who});
+const stamp=d=>new Date(d-d.getTimezoneOffset()*6e4).toISOString().slice(0,16),dayN=n=>{const d=new Date;d.setDate(d.getDate()+n);return stamp(d).slice(0,10)};
+const mins=s=>Date.parse(s.slice(0,16)+'Z')/6e4,clock=m=>new Date(m*6e4).toISOString().slice(11,16);
+async function loadTimes(){if(!conf)return;try{const t=await gh('/contents/times.json',{},1);if(t?.shows){times=t;K('times',t)}}catch(e){timesMsg=e.status==404?'The first times are on their way. Come back tomorrow.':'The times can’t be loaded. Check your connection.'}drawDuo()}
+// the other people's movies: only what is needed to recognise a film
+async function loadOthers(){if(!conf)return;try{const l=(await gh('/contents/people').catch(e=>{if(e.status==404)return[];throw e})).filter(x=>x.type=='dir'&&WHO.test(x.name)&&x.name!=conf.who).map(x=>[x.name,'/contents/people/'+x.name+'/list.json']);if(conf.who)l.unshift(['','/contents/list.json']);
+  const got=await Promise.all(l.map(async([id,p])=>{const j=await gh(p,{},1);return{id,name:String(j.name||'Your partner').slice(0,40),l:Object.values(j.titles||{}).filter(t=>t.kind=='movie').map(t=>({title:t.title,original:t.original,imdb:t.imdb,year:t.year,status:t.status}))}}));others=got;K('others',got)}catch{}drawDuo()}
+const them=()=>others.find(o=>o.id==duo.who)||others[0]||{id:'',name:'Your partner',l:[]};
+const slots=(room,id,day,now)=>(times.shows[room]?.[id.slice(5)]||[]).filter(s=>s.startsWith(day)&&s.slice(0,16)>=now&&(!duo.lang||s.slice(17,19)==duo.lang)).map(s=>({t:mins(s),l:s.slice(17)}));
+// what one person can choose from: the best rated films and those on either list, without the ones they've seen; their own list first
+function offer(room,day,now,me,you){const o=[];for(const ac in times.shows[room]||{}){const id='cine-'+ac,f=anyFilm(id);if(!f?.runtime)continue;const t=inList(me,f),own=t&&t.status!='watched';if(t&&!own||!own&&!cine?.films[id]&&(inList(you,f)?.status||'watched')=='watched')continue;const l=slots(room,id,day,now);if(l.length)o.push({id,f,own:!!own,l})}return o.sort((x,y)=>y.own-x.own||(y.f.rating||0)-(x.f.rating||0))}
+// sessions that go together, least waiting first
+function fits(A,B,a,b){const g=new Map,both=a&&b;for(const x of A)if(!a||x.id==a)for(const y of B)if((!b||y.id==b)&&x.id!=y.id){const own=x.own+y.own;
+  for(const s of x.l)for(const u of y.l){const ds=u.t-s.t,de=u.t+y.f.runtime-s.t-x.f.runtime;if(Math.abs(ds)>GAP||Math.abs(de)>GAP)continue;const p={x,y,s,u,ds,de,w:Math.abs(ds)+Math.abs(de),own},k=both?s.t+s.l+u.t+u.l:[x.id,y.id].sort().join();(g.get(k)||g.set(k,[]).get(k)).push(p)}}
+ const out=[];for(let[k,l]of g){const own=Math.max(...l.map(p=>p.own)),one=l.find(p=>p.own==own);l=l.filter(p=>p.x==one.x).sort((p,q)=>p.w-q.w||p.s.t-q.s.t);out.push({k,l,own})}   // two films without a choice: once, each for the one who has it on their list
+ const r=o=>(o.l[0].x.f.rating||0)+(o.l[0].y.f.rating||0);return out.sort((p,q)=>p.l[0].w-q.l[0].w||(both?p.l[0].s.t-q.l[0].s.t:q.own-p.own||r(q)-r(p)))}
+const waits=(p,o)=>{const say=(d,first,when)=>{const m=Math.abs(d);return`${first?'You wait':o+' waits'} ${m} min ${when}`},a=p.ds?say(p.ds,p.ds<0,'at the start'):'Start together',b=p.de?say(p.de,p.de>0,'at the end'):'finish together';return a+(p.ds&&p.de?'. ':', ')+(p.ds?b:b.replace(/^You /,'you '))};
+const dayName=d=>d==dayN(0)?'Today':d==dayN(1)?'Tomorrow':new Date(d+'T12:00').toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'short'});
+const roomName=r=>r?r.c+' '+r.n:'';
+let plans={};
+function drawDuo(){
+ $('films').hidden=duo.on;$('duo').hidden=!duo.on;$('cF').setAttribute('aria-pressed',!duo.on);$('cD').setAttribute('aria-pressed',duo.on);if(!duo.on)return;
+ if(!times){$('duo').innerHTML=`<p class="empty soft" role="status">${esc(conf?timesMsg:'Connect your list to get started.')}</p>`;return}
+ const o=them(),now=stamp(new Date),T0=dayN(0),T1=dayN(1),days=[...new Set([T0,T1,...Object.values(times.shows).flatMap(r=>Object.values(r).flatMap(l=>l.map(s=>s.slice(0,10))))])].filter(d=>d>=T0).sort(),day=days.includes(duo.day)?duo.day:T0,R=Object.entries(times.rooms).sort((a,b)=>roomName(a[1]).localeCompare(roomName(b[1])));if(!times.rooms[duo.room])duo.room=R[0]?.[0];
+ const room=duo.room,A=offer(room,day,now,ms(),o.l),B=offer(room,day,now,o.l,ms());if(!A.some(x=>x.id==duo.a))duo.a='';if(!B.some(x=>x.id==duo.b))duo.b='';
+ const sc={};for(const s of $('duo').querySelectorAll('.strip'))sc[s.dataset.strip]=s.scrollLeft;
+ const sel=(k,l,v,name)=>`<select data-duo="${k}" aria-label="${name}">${l.map(([i,n])=>`<option value="${esc(i)}" ${i==v?'selected':''}>${esc(n)}</option>`).join('')}</select>`;
+ const strip=(k,who,l,v)=>`<h2 style="margin:18px 0 6px">${esc(who)}</h2><div class="strip" data-strip="${k}"><button data-pick="${k}" data-id="" aria-pressed="${!v}"><span class="art blank">Any film</span><span class="t">Suggest</span></button>${l.map(x=>`<button data-pick="${k}" data-id="${esc(x.id)}" aria-pressed="${v==x.id}">${art({...x.f,id:''})}<span class="t">${esc(x.f.title)}</span><span class="soft">${rate({...x.f,verified:true})}${x.own?', on '+(k=='a'?'your':'the')+' list':''}</span></button>`).join('')}</div>`;
+ const G=fits(A,B,duo.a,duo.b);plans={};
+ const lane=(c,who,x,s,z,len)=>`<div class="lane ${c}"><p><span><b>${esc(who)}</b> ${esc(x.f.title)}${s.l?` <span class="small">${esc(s.l)}</span>`:''}</span><span>${clock(s.t)} – ${clock(s.t+x.f.runtime)}</span></p><div class="track"><i style="margin-left:${(s.t-z)/len*100}%;width:${x.f.runtime/len*100}%"></i></div></div>`;
+ const card=g=>{const i=Math.min(duo.at[g.k]||0,g.l.length-1),p=g.l[i],z=Math.min(p.s.t,p.u.t),len=Math.max(p.s.t+p.x.f.runtime,p.u.t+p.y.f.runtime)-z;plans[g.k]=p;const seen=new Set([p.s.t]),rest=g.l.map((q,j)=>[q,j]).filter(([q])=>!seen.has(q.s.t)&&seen.add(q.s.t)).sort((a,b)=>a[0].s.t-b[0].s.t);
+  return`<article class="pair" data-pair="${esc(g.k)}"><h3>${esc(waits(p,o.name))}</h3>${lane('a','You',p.x,p.s,z,len)}${lane('b',o.name,p.y,p.u,z,len)}${rest.length?`<div class="chips"><span class="small">Other times</span>${rest.map(([q,j])=>`<button data-at="${j}">${clock(q.s.t)}</button>`).join('')}</div>`:''}<div class="row"><button data-send>Send</button><a class="btn" href="https://www.allocine.fr/seance/salle_gen_csalle=${encodeURIComponent(room)}.html" target="_blank" rel="noopener">Book</a></div></article>`};
+ const late=times.day<day&&!times.rooms[room]?.w,none=()=>{if(late&&!A.length&&!B.length)return'<p class="empty">No times for this day yet. They arrive during the night.</p>';if(!A.length||!B.length)return'<p class="empty">Nothing left to choose here. Try another day, language or cinema.</p>';if(duo.a&&duo.a==duo.b)return'<p class="empty">You both picked the same film. Any session works.</p>';
+  const else_=R.filter(([c])=>c!=room&&fits(offer(c,day,now,ms(),o.l),offer(c,day,now,o.l,ms()),duo.a,duo.b).length);return`<div class="empty"><p>No two sessions start and end within ${GAP} minutes of each other here.${else_.length?' It works in:':' Try “Any film” for one of you.'}</p>${else_.length?`<div class="chips">${else_.map(([c,r])=>`<button data-room="${esc(c)}">${esc(roomName(r))}</button>`).join('')}</div>`:''}</div>`};
+ $('duo').innerHTML=`<div class="duoF">${sel('room',R.map(([c,r])=>[c,roomName(r)]),room,'Cinema')}${sel('day',days.map(d=>[d,dayName(d)]),day,'Day')}${sel('lang',[['','Any language'],['VF','French (VF)'],['VO','Original (VO)']],duo.lang||'','Language')}${others.length>1?sel('who',others.map(x=>[x.id,'With '+x.name]),o.id,'With'):''}</div>
+ ${times.note?`<p class="small soft" style="margin-top:12px">${esc(times.note)}</p>`:''}${late&&(A.length||B.length)?`<p class="small soft" style="margin-top:12px">The times of this day aren’t complete yet, evenings above all. The rest arrives during the night.</p>`:''}
+ ${strip('a','You',A,duo.a)}${strip('b',o.name,B,duo.b)}
+ <h2 style="margin:16px 0 0">${G.length?G.length+(duo.a&&duo.b?G.length>1?' matches':' match':G.length>1?' pairs of films':' pair of films'):'No match'}</h2>${G.length?G.slice(0,duo.more).map(card).join(''):none()}${G.length>duo.more?'<button data-more style="width:100%;margin-top:12px">Show more</button>':''}
+ <p class="small soft" style="margin-top:16px">Times from ${esc(new Date(times.checked).toLocaleString(undefined,{day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'}))}. End times don’t count ads and trailers. Check the time when you book.</p>`;
+ for(const s of $('duo').querySelectorAll('.strip'))s.scrollLeft=sc[s.dataset.strip]||0}
+async function sendPlan(p){const line=(x,s,w)=>`${clock(s.t)}–${clock(s.t+x.f.runtime)} ${x.f.title}${s.l?' ('+s.l+')':''} for ${w}`,text=[`Cinema: ${roomName(times.rooms[duo.room])}, ${new Date(p.s.t*6e4).toLocaleDateString(undefined,{weekday:'long',day:'numeric',month:'long',timeZone:'UTC'})}`,line(p.x,p.s,'me'),line(p.y,p.u,'you')].join('\n');
+ if(navigator.share)try{await navigator.share({text});return}catch(e){if(e.name=='AbortError')return}navigator.clipboard?.writeText(text).then(()=>toast('Copied. Paste it in a message.'))}
+function duoClick(e){const g=k=>e.target.closest(`[data-${k}]`),at=(s,f)=>{f();keep(s,drawDuo)};let x;
+ if(x=g('pick')){const k=x.dataset.pick,id=x.dataset.id;at(`[data-strip="${k}"]`,()=>{duo[k]=duo[k]==id?'':id;duo.more=6;duo.at={}});$('duo').querySelector(`[data-pick="${k}"][data-id="${CSS.escape(duo[k])}"]`)?.focus({preventScroll:true})}
+ else if(x=g('at')){const k=g('pair').dataset.pair;at(`[data-pair="${CSS.escape(k)}"]`,()=>duo.at[k]=+x.dataset.at)}else if(g('send')){const p=plans[g('pair').dataset.pair];if(p)sendPlan(p)}else if(g('more'))at('',()=>duo.more+=10)
+ else if(x=g('room')){duo.room=x.dataset.room;duo.at={};saveDuo();drawDuo()}}
+// today's times of one film, cinema by cinema
+function timesOf(id){if(!times)return'';const now=stamp(new Date),l=Object.entries(times.rooms).sort((a,b)=>roomName(a[1]).localeCompare(roomName(b[1]))).map(([c,r])=>{const s=(times.shows[c]?.[id.slice(5)]||[]).filter(s=>s.startsWith(today())&&s.slice(0,16)>=now);return s.length?`<p class="small"><b>${esc(roomName(r))}</b><br>${['VF','VO',''].map(k=>[k,[...new Set(s.filter(x=>x.slice(17,19)==k).map(x=>x.slice(11,16)))]]).filter(x=>x[1].length).map(([k,v])=>`${k} ${v.map(esc).join(', ')}`).join('<br>')}</p>`:''}).filter(Boolean);
+ return l.length?`<details><summary>Times today</summary><div style="display:grid;gap:10px;margin-top:8px">${l.join('')}</div></details>`:''}
 
 /* details */
 function details(t,edit){
@@ -316,6 +368,8 @@ document.addEventListener('click',e=>{const g=k=>e.target.closest(`[data-${k}]`)
   else if(g('all')){const s=+d('all');touched=true;keep(g('all').dataset.n!=null?'[data-pstep]':`[data-sea="${s}"]`,()=>season(t,s))}else if(g('pstep')){touched=true;keep('[data-pstep]',()=>step(t))}
   else if(g('edit'))details(t,false);else if(g('hide')){history.back();del(t)}}});
 addEventListener('popstate',closeShow);
+$('duo').addEventListener('click',duoClick);$('duo').addEventListener('change',e=>{const k=e.target.dataset.duo;if(!k)return;duo[k]=e.target.value;duo.more=6;duo.at={};saveDuo();drawDuo();$('duo').querySelector(`[data-duo="${k}"]`)?.focus({preventScroll:true})});
+$('cF').onclick=()=>{duo.on=false;drawDuo()};$('cD').onclick=()=>{duo.on=true;drawDuo();loadOthers()};
 function openAdd(){if(!conf)return settings();$('min').value=String(list?.settings?.min??6);if(!busy){say('');$('res').innerHTML=''}$('a').showModal()}
 $('add').onclick=()=>openAdd();$('sq').oninput=drawShows;$('tM').onclick=()=>go('m');$('tS').onclick=()=>go('s');$('tC').onclick=()=>go('c');
 $('files').onchange=e=>{const f=[...e.target.files];if(f.length)run(f,'')};
