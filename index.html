@@ -5,7 +5,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self';script-src 'self' 'wasm-unsafe-eval';worker-src 'self' blob:;style-src 'self' 'unsafe-inline' https://fonts.googleapis.com;font-src https://fonts.gstatic.com;img-src 'self' data: blob: https://m.media-amazon.com https://static.tvmaze.com https://*.acsta.net;connect-src 'self' data: https://api.github.com https://www.omdbapi.com https://api.tvmaze.com">
 <meta name="robots" content="noindex,nofollow"><meta name="referrer" content="no-referrer"><meta name="theme-color" content="#0a1a33">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Watchlist">
-<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png?v=29"><link rel="icon" href="icon-192.png?v=29">
+<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-180.png?v=30"><link rel="icon" href="icon-192.png?v=30">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;700&family=League+Gothic&display=swap">
 <style>
 :root{--bg:#0a1a33;--deep:#050f20;--lift:#173358;--ink:#eaf3ff;--soft:#a8c4ea;--paper:#d5e6ff;--dark:#081730;--hot:#4da3ff}
@@ -25,6 +25,7 @@ label{display:block;font-size:14px;color:var(--soft)}
 .soft{color:var(--soft)}.small{font-size:14px}
 a{color:inherit}
 #movies>.row select{padding-inline:8px 4px;font-size:16px}
+.sel{position:relative;background:var(--deep);border:1px solid #4a72a8;font-weight:400;text-align:left;padding:8px 24px 8px 12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.sel::after{content:"";position:absolute;right:10px;top:50%;width:7px;height:7px;margin-top:-6px;border:solid var(--ink);border-width:0 2px 2px 0;transform:rotate(45deg)}#wL [aria-pressed=true]{background:var(--hot);color:#04122a}#wL button{font-weight:600}
 /* tonight ticket */
 #ticket{display:grid;grid-template-columns:minmax(0,42%) minmax(0,1fr);background:var(--paper);color:var(--dark);border-radius:14px;overflow:hidden;margin-top:12px;max-width:720px;
 -webkit-mask:radial-gradient(circle 11px at 42% 0,#0000 98%,#000),radial-gradient(circle 11px at 42% 100%,#0000 98%,#000);-webkit-mask-composite:source-in;mask-composite:intersect}
@@ -100,7 +101,7 @@ ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);
 <section id="movies">
  <div class="h1"><h1>Tonight</h1><button data-set>Settings</button></div><div id="inbox"></div>
  <div class="row"><select id="fTime" aria-label="Time you have"><option value="0">Length</option><option value="100">Under 1h40</option><option value="120">Under 2 hours</option></select>
- <select id="fWhere" aria-label="Where to watch"><option value="">Service</option></select>
+ <button class="sel" data-svcs>Services</button>
  <select id="fGenre" aria-label="Genre"><option value="">Genre</option></select></div>
  <div id="pick"><p class="empty soft">Loading your list…</p></div>
  <div class="head"><h2 id="count">Movies</h2><div class="seg"><button id="sWant" aria-pressed="true">To watch</button><button id="sSeen" aria-pressed="false">Watched</button></div>
@@ -110,7 +111,7 @@ ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);
 </section>
 <section id="series" hidden>
  <div class="h1"><h1>Series</h1><button data-set>Settings</button></div>
- <input id="sq" type="search" placeholder="Search your series" aria-label="Search your series">
+ <div class="row"><input id="sq" type="search" placeholder="Search your series" aria-label="Search your series" style="flex:2 1 160px"><button class="sel" data-svcs>Services</button></div>
  <p class="soft small" id="sNote" role="status" style="margin:12px 0"></p><button id="accept" hidden>Accept what MyEpisodes shows</button>
  <div id="shows"></div><button id="refresh" style="margin-top:20px">Sync with MyEpisodes now</button>
 </section>
@@ -136,6 +137,7 @@ ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);
  <p id="st" role="status"></p><button id="stop" hidden>Stop</button><div class="res" id="res"></div>
 </div></dialog>
 <dialog id="d" aria-label="Details"><div class="pad" id="dB"></div></dialog>
+<dialog id="w" aria-label="Streaming services"><div class="pad"><div class="top"><h2>Streaming services</h2><button class="hot" data-x>Done</button></div><p class="small soft">Tap all the ones you want. You’ll see what is on at least one of them. <span id="wN"></span></p><div class="chips" id="wL"></div><button id="wX">Clear, show everything</button></div></dialog>
 <dialog id="c" aria-label="Settings"><div class="pad" id="cB"></div></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
-<script type="module" src="app.js?v=29"></script></body></html>
+<script type="module" src="app.js?v=30"></script></body></html>
