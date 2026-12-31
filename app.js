@@ -1,4 +1,4 @@
-import{parse}from'./parse.mjs?v=12';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=12';
+import{parse}from'./parse.mjs?v=13';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=13';
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
@@ -136,14 +136,19 @@ function go(t){tab=t;pg=null;touched=false;$('movies').hidden=t!='m';$('cinema')
 /* cinema: cinema.json is written every night by the robot (cinema.py) */
 let cine=J('cine',null),cineMsg='Loading…';
 async function loadCine(){try{const c=await gh('/contents/cinema.json',{},1);if(c?.films){cine=c;K('cine',c)}}catch(e){cineMsg=e.status==404?'The first list is on its way. Come back tomorrow.':'The list can’t be loaded. Check your connection.'}drawCine()}
-const mine=f=>find(f)||f.fr&&find({...f,title:f.fr}),where=f=>Object.entries(f.at||{}).map(([n,k])=>`<p class="small"><b>${esc(n)}</b> ${Array.isArray(k)?esc(k.join(', ')):`(${+k})`}</p>`).join('');
+// the same film on the list: by IMDb number, else by title when one of the two has no number
+const names=new WeakMap,named=t=>{let n=names.get(t);if(!n)names.set(t,n=[norm(t.title),norm(t.original)].filter(Boolean));return n};
+const mine=f=>{const l=ms(),k=[f.title,f.fr,f.original].map(norm).filter(Boolean);return f.imdb&&l.find(t=>t.imdb==f.imdb)||l.find(t=>!(t.imdb&&f.imdb)&&named(t).some(x=>k.includes(x))&&(!t.year||!f.year||Math.abs(t.year-f.year)<2))};
+// the best ones not watched yet
+const unseen=(k,n)=>[...(cine[k]||[]),...(cine.next?.[k]||[])].filter(id=>cine.films[id]&&mine(cine.films[id])?.status!='watched').slice(0,n).sort((a,b)=>cine.films[b].rating-cine.films[a].rating);
+const where=f=>Object.entries(f.at||{}).map(([n,k])=>`<p class="small"><b>${esc(n)}</b> ${Array.isArray(k)?esc(k.join(', ')):`(${+k})`}</p>`).join('');
 const film=f=>({kind:'movie',imdb:f.imdb,title:f.title,original:f.original||(norm(f.fr)!=norm(f.title)?f.fr:''),year:f.year,runtime:f.runtime,genres:f.genres||[],rating:f.rating,verified:true,summary:f.summary||'',poster:f.poster||''});
 const state=t=>!t?'':t.status=='watched'?t.mine?'You rated it '+t.mine:'Watched':'On your list';
 function drawCine(){
  if(!cine){$('films').innerHTML=`<p class="empty soft" role="status">${esc(conf?cineMsg:'Connect your list to get started.')}</p>`;return}
  const row=(id,i)=>{const f=cine.films[id];if(!f)return'';const t=mine(f),k=esc(id);return`<li class="film"><button data-film="${k}" aria-label="${esc(f.title)}, details">${art({...f,id:''})}<span class="no">${i+1}</span></button><div class="in"><button data-film="${k}"><h3>${esc(f.title)}</h3></button>${f.fr&&norm(f.fr)!=norm(f.title)?`<p class="small soft">${esc(f.fr)}</p>`:''}<p><span class="big">${rate(f)}</span> <span class="small soft">${esc([hm(f.runtime),(f.genres||[]).slice(0,2).join(', ')].filter(Boolean).join(', '))}</span></p>${where(f)}<div class="row">${t?`<span class="small soft">${esc(state(t))}</span>`:`<button data-want="${k}">Add to my list</button>`}</div></div></li>`};
- const block=(h,l)=>l?.length?`<h2 style="margin:28px 0 12px">${h}</h2><ol style="list-style:none;padding:0;gap:0">${l.map(row).join('')}</ol>`:'';
- $('films').innerHTML=`<p class="soft small">New films showing at Pathé and UGC in ${esc(cine.area||'France')}, best IMDb score first. Updated ${esc(new Date(cine.checked).toLocaleDateString(undefined,{day:'numeric',month:'long'}))}.${cine.note?' '+esc(cine.note):''}</p>${block('Top '+cine.top.length,cine.top)}${block('Top '+cine.anim.length+' animation',cine.anim)}`}
+ const top=unseen('top',10),anim=unseen('anim',5),block=(h,l)=>l.length?`<h2 style="margin:28px 0 12px">${h}</h2><ol style="list-style:none;padding:0;gap:0">${l.map(row).join('')}</ol>`:'';
+ $('films').innerHTML=`<p class="soft small">New films showing at Pathé and UGC in ${esc(cine.area||'France')}, best IMDb score first, without the ones you’ve watched. Updated ${esc(new Date(cine.checked).toLocaleDateString(undefined,{day:'numeric',month:'long'}))}.${cine.note?' '+esc(cine.note):''}</p>${block('Top '+top.length,top)}${block('Top '+anim.length+' animation',anim)}${top.length||anim.length?'':'<p class="empty">You’ve watched everything on this list.</p>'}`}
 async function want(id){const f=cine?.films[id];if(!f)return;if(!conf)return settings();if(!ready||mine(f))return;const k=await store(film(f));if(k)toast('Added '+f.title,()=>queue('t',k,null))}
 function filmPage(id){
  const f=cine?.films[id];if(!f)return;const t=mine(f),D=$('d'),y=D.open?D.scrollTop:0;
