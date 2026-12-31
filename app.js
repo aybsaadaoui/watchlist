@@ -1,4 +1,4 @@
-import{parse}from'./parse.mjs?v=22';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=22';
+import{parse}from'./parse.mjs?v=23';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=23';
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
@@ -15,21 +15,23 @@ const best=(a,b)=>(b.rating||0)-(a.rating||0)||(b.added||0)-(a.added||0);
 function toast(m,undo){clearTimeout(tT);const e=$('toast'),b=e.lastChild;e.firstChild.textContent=m;b.hidden=!undo;b.onclick=()=>{e.hidden=true;undo()};e.hidden=false;tT=setTimeout(()=>e.hidden=true,6000)}
 /* storage: list.json in the private repository. Changes wait on this phone until GitHub has them */
 const J=(k,d)=>{try{return JSON.parse(localStorage.getItem('wl-'+k))??d}catch{return d}},K=(k,v)=>{try{localStorage.setItem('wl-'+k,JSON.stringify(v))}catch{}};
-let conf=J('conf',null),list=J('list',null),pend={t:{},s:{},i:{},k:{},...J('pend',{})},synced='',checked='',timer,sending=null,sent=0,quiet=false;
+let conf=J('conf',null),list=J('list',null),pend={t:{},s:{},i:{},k:{},m:{},...J('pend',{})},synced='',checked='',timer,sending=null,sent=0,quiet=false;
 const b64=s=>{let o='';for(const x of new TextEncoder().encode(s))o+=String.fromCharCode(x);return btoa(o)},un64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt()));
 // a second person has a list of their own in the same repository, without MyEpisodes
 const WHO=/^[a-z0-9][a-z0-9-]{0,29}$/,home=()=>conf?.who?`/contents/people/${conf.who}/`:'/contents/';
 async function gh(path,o={},raw){const r=await fetch(`https://api.github.com/repos/${conf.repo}${path}`,{cache:'no-store',...o,headers:{Authorization:'Bearer '+conf.token,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json'}});if(!r.ok)throw Object.assign(new Error('GitHub '+r.status),{status:r.status});return r.status==204?null:r.json()}
-function apply(l){l.titles||={};l.settings||={};l.inbox=(l.inbox||[]).filter(x=>!pend.i[x.id]);for(const[k,v]of Object.entries(pend.t))v?l.titles[k]=v:delete l.titles[k];Object.assign(l.settings,pend.s);for(const[k,v]of Object.entries(pend.k)){l.tickets||={};if(v)l.tickets[k]=v;else delete l.tickets[k]}return l}
+function apply(l){l.titles||={};l.settings||={};l.inbox=(l.inbox||[]).filter(x=>!pend.i[x.id]);for(const[k,v]of Object.entries(pend.t))v?l.titles[k]=v:delete l.titles[k];Object.assign(l.settings,pend.s);if(pend.m.drop)delete l.tickets;return l}
 function use(){if(!list)return;docs=Object.entries(list.titles).map(([id,d])=>({...d,id})).filter(d=>d.title||d.id.startsWith('me-'));ready=true;mix();draw()}
 function queue(kind,k,v,soon){pend[kind][k]=v;K('pend',pend);list=apply(list||{});K('list',list);use();clearTimeout(timer);timer=setTimeout(flush,soon?0:6500)}
 const waiting=()=>Object.values(pend).some(o=>Object.keys(o).length);
-function flush(){clearTimeout(timer);if(!conf||!waiting())return Promise.resolve();return sending||=send().then(ok=>{sending=null;quiet=!ok;if(waiting())timer=setTimeout(flush,ok?4000:60000)})}
+function flush(){clearTimeout(timer);if(!conf||!waiting())return Promise.resolve();return sending||=sendAll().then(ok=>{sending=null;quiet=!ok;if(waiting())timer=setTimeout(flush,ok?4000:60000)})}
+// the list first, then the shared tickets (pend.k): two files
+async function sendAll(){const a=['t','s','i','m'].some(g=>Object.keys(pend[g]).length)?await send():true,b=Object.keys(pend.k).length?await sendTickets():true;return a&&b}
 async function send(){for(let i=0;;i++)try{const j=await gh(home()+'list.json'),was=structuredClone(pend),l=apply(JSON.parse(un64(j.content))),series=!conf.who&&Object.keys(was.t).some(k=>k.startsWith('me-')||was.t[k]?.kind=='series');
   await gh(home()+'list.json',{method:'PUT',body:JSON.stringify({message:series?'app':'app [skip ci]',sha:j.sha,content:b64(JSON.stringify(l,null,1))})});
-  for(const g in was)for(const k in was[g])if(JSON.stringify(pend[g][k])==JSON.stringify(was[g][k]))delete pend[g][k];K('pend',pend);list=apply(l);K('list',list);sent++;if(series)setTimeout(load,90000);return true}
+  for(const g in was)if(g!='k')for(const k in was[g])if(JSON.stringify(pend[g][k])==JSON.stringify(was[g][k]))delete pend[g][k];K('pend',pend);list=apply(l);K('list',list);sent++;if(series)setTimeout(load,90000);return true}
  catch(e){if([409,422].includes(e.status)&&i<4){await new Promise(r=>setTimeout(r,700*(i+1)));continue}if(!quiet)toast(e.status==401?'Your GitHub token has stopped working. Add a new one in Settings.':'Saved on this phone. It will be sent when GitHub can be reached.');return false}}
-async function load(){if(!conf)return;loadCine();if(sending)await sending;const n=sent;try{const[j,s]=await Promise.all([gh(home()+'list.json'),conf.who?null:gh('/contents/shows.json',{},1).catch(e=>{if(e.status==404)return null;throw e})]);if(n!=sent)return load();failed='';list=apply(JSON.parse(un64(j.content)));K('list',list);if(s)shows(s);use();repair();freshen();
+async function load(){if(!conf)return;loadCine();if(sending)await sending;const n=sent;try{const[j,s]=await Promise.all([gh(home()+'list.json'),conf.who?null:gh('/contents/shows.json',{},1).catch(e=>{if(e.status==404)return null;throw e})]);if(n!=sent)return load();failed='';list=apply(JSON.parse(un64(j.content)));K('list',list);if(s)shows(s);use();repair();freshen();moveTickets();
   if(!conf.who&&!Object.keys(pics).length){pics=await gh('/contents/posters.json',{},1).catch(()=>({}));K('pics',pics);draw()}flush()}
  catch(e){failed=e.status==401?'Your GitHub token has stopped working. Add a new one in Settings.':e.status==404?'Your list can’t be found. Check the repository name and the token in Settings.':e.status==403?'GitHub refused this token. Check it in Settings.':'You’re offline. This is your list as last loaded.';if(!ready)draw();else toast(failed)}}
 function shows(j){feed=j.shows;synced=j.synced;K('shows',j);$('sNote').textContent='Synced with MyEpisodes on '+new Date(synced).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+'.'+(j.note?' '+j.note:'');$('accept').hidden=!j.held;checked=j.checked||j.synced}
@@ -137,7 +139,7 @@ function go(t){tab=t;pg=null;touched=false;$('movies').hidden=t!='m';$('cinema')
 
 /* cinema: cinema.json is written every night by the robot (cinema.py) */
 let cine=J('cine',null),cineMsg='Loading…';
-async function loadCine(){loadTimes();if(duo.on)loadOthers();try{const c=await gh('/contents/cinema.json',{},1);if(c?.films){cine=c;K('cine',c)}}catch(e){cineMsg=e.status==404?'The first list is on its way. Come back tomorrow.':'The list can’t be loaded. Check your connection.'}drawCine()}
+async function loadCine(){loadTickets();loadTimes();if(duo.on)loadOthers();try{const c=await gh('/contents/cinema.json',{},1);if(c?.films){cine=c;K('cine',c)}}catch(e){cineMsg=e.status==404?'The first list is on its way. Come back tomorrow.':'The list can’t be loaded. Check your connection.'}drawCine()}
 // the same film on the list: by IMDb number, else by title when one of the two has no number
 const names=new WeakMap,named=t=>{let n=names.get(t);if(!n)names.set(t,n=[norm(t.title),norm(t.original)].filter(Boolean));return n};
 const inList=(l,f)=>{const k=[f.title,f.fr,f.original].map(norm).filter(Boolean);return f.imdb&&l.find(t=>t.imdb==f.imdb)||l.find(t=>!(t.imdb&&f.imdb)&&named(t).some(x=>k.includes(x))&&(!t.year||!f.year||Math.abs(t.year-f.year)<2))},mine=f=>inList(ms(),f);
@@ -160,11 +162,19 @@ function filmPage(id){
  if($('xO'))$('xO').onclick=()=>{const u=mine(f);if(u)details(u)};if($('xA'))$('xA').onclick=async()=>{await want(id);if(D.open)filmPage(id)};
  for(const b of $('dB').querySelectorAll('[data-star]'))b.onclick=async()=>{const v=+b.dataset.star,u=mine(f);if(!ready||!conf)return;if(u)await rateIt(u,v);else{const k=await store(film(f)),n=k&&all.find(x=>x.id==k);if(!n)return;if(await save(rated(n,v)))toast(`You rated ${f.title} ${v}. Added to Watched`,()=>queue('t',k,null))}if(D.open){filmPage(id);$('dB').querySelector(`.stars [data-star="${v||1}"]`)?.focus({preventScroll:true})}}}
 
-/* tickets: codes bought in advance. They stay in this person's own list */
+/* tickets: codes bought in advance, in tickets.json, shared by everyone in this repository. A deleted one stays as null, so an old copy can't bring it back */
 const TK=['Pathé','UGC'];let tkOn=false;
-const tickets=()=>Object.entries(list?.tickets||{}).map(([id,t])=>({...t,id})),gone=t=>!!t.until&&t.until<today(),plain=c=>String(c).replace(/\s/g,'').toUpperCase();
+let wallet=J('wallet',{tickets:{}}),fetched=false,walletN=0;
+async function loadTickets(){if(!conf)return;const n=walletN;try{const w=await gh('/contents/tickets.json',{},1).catch(e=>{if(e.status==404)return{};throw e});if(n!=walletN)return;wallet={...w,tickets:w.tickets||{}};fetched=true;K('wallet',wallet);moveTickets()}catch{}drawTickets()}
+async function sendTickets(){for(let i=0;;i++)try{const j=await gh('/contents/tickets.json').catch(e=>{if(e.status==404)return null;throw e}),was={...pend.k},w=j?JSON.parse(un64(j.content)):{};w.tickets={...w.tickets,...was};
+  await gh('/contents/tickets.json',{method:'PUT',body:JSON.stringify({message:'tickets [skip ci]',...(j?{sha:j.sha}:{}),content:b64(JSON.stringify(w,null,1))})});
+  walletN++;wallet=w;fetched=true;K('wallet',w);for(const k in was)if(JSON.stringify(pend.k[k])==JSON.stringify(was[k]))delete pend.k[k];K('pend',pend);moveTickets();drawTickets();return true}
+ catch(e){if([409,422].includes(e.status)&&i<4){await new Promise(r=>setTimeout(r,700*(i+1)));continue}if(!quiet)toast(e.status==401?'Your GitHub token has stopped working. Add a new one in Settings.':'Saved on this phone. It will be sent when GitHub can be reached.');return false}}
+// tickets still in this person's own list (version 22): copied to the shared file first, removed from the list once they are there
+function moveTickets(){const old=Object.entries(list?.tickets||{});if(!old.length||!fetched)return;const code=t=>t.type+plain(t.code),have=new Set(Object.values(wallet.tickets).filter(Boolean).map(code)),miss=old.filter(([id,t])=>!(id in wallet.tickets)&&!have.has(code(t)));if(!miss.length)return queue('m','drop',1);for(const[id,t]of miss)if(!(id in pend.k))queue('k',id,t)}
+const tickets=()=>Object.entries({...list?.tickets,...wallet.tickets,...pend.k}).filter(([,t])=>t).map(([id,t])=>({...t,id})),gone=t=>!!t.until&&t.until<today(),plain=c=>String(c).replace(/\s/g,'').toUpperCase();
 function drawTickets(){if(!tkOn)return;const all=tickets(),live=all.filter(t=>!t.used&&!gone(t)).sort((a,b)=>(a.until||'9').localeCompare(b.until||'9')||a.added-b.added),off=all.filter(t=>t.used||gone(t)).sort((a,b)=>(b.used||0)-(a.used||0));
- $('tkN').innerHTML=TK.map(k=>`<div class="left"><b>${live.filter(t=>t.type==k).length}</b>${k} left</div>`).join('');
+ $('tkN').innerHTML=TK.map(k=>`<div class="left"><b>${live.filter(t=>t.type==k).length}</b>${k} left</div>`).join('')+'<p class="small soft" style="grid-column:1/-1">Shared: what one of you adds or uses shows on both phones.</p>';
  const until=t=>{if(!t.until)return'';if(gone(t))return'Expired '+day(t.until);const n=Math.round((Date.parse(t.until)-Date.parse(today()))/864e5);return'Valid until '+day(t.until)+(n>30?'':n?`, <b>${n} day${n>1?'s':''} left</b>`:', <b>last day</b>')};
  const row=t=>`<div class="tk ${t.used||gone(t)?'off':''}" data-tk="${esc(t.id)}"><code>${esc(t.code)}</code>${t.until||t.used?`<p class="small soft">${[t.used?'Used '+esc(new Date(t.used).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})):'',t.used?'':until(t)].filter(Boolean).join(', ')}</p>`:''}<div class="row">${t.used?'<button data-tkuse>Not used</button>':`<button class="hot" data-tkcopy>Copy</button>${gone(t)?'':'<button data-tkuse>Used</button>'}`}<button data-tkdel>Delete</button></div></div>`;
  const was=$('tkL').querySelector('details')?.open;
@@ -380,7 +390,7 @@ function settings(){
 const asked=new Set;
 document.addEventListener('error',async e=>{const i=e.target,id=i.dataset?.p;if(i.tagName!='IMG'||!id||!conf||!navigator.onLine)return;if(kept[id]){if(i.getAttribute('src')!=kept[id])i.src=kept[id];return}if(asked.has(id))return;asked.add(id);
  try{const r=await fetch(`https://api.github.com/repos/${conf.repo}${home()}archive/posters/${encodeURIComponent(id)}.jpg`,{headers:{Authorization:'Bearer '+conf.token,Accept:'application/vnd.github.raw+json'}});if(!r.ok)return;const b=await r.blob();kept[id]=URL.createObjectURL(b.slice(0,b.size,'image/jpeg'));for(const x of document.querySelectorAll('img[data-p]'))if(x.dataset.p==id)x.src=kept[id]}catch{asked.delete(id)}},true);
-async function backup(){const f=new File([JSON.stringify({saved:new Date().toISOString(),list,shows:J('shows',null),posters:pics},null,1)],'watchlist-'+today()+'.json',{type:'application/json'});
+async function backup(){const f=new File([JSON.stringify({saved:new Date().toISOString(),list,tickets:wallet.tickets,shows:J('shows',null),posters:pics},null,1)],'watchlist-'+today()+'.json',{type:'application/json'});
  try{if(navigator.canShare?.({files:[f]})){await navigator.share({files:[f]});return}}catch(e){if(e.name=='AbortError')return}
  const a=document.createElement('a');a.href=URL.createObjectURL(f);a.download=f.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 
@@ -394,7 +404,7 @@ document.addEventListener('click',e=>{const g=k=>e.target.closest(`[data-${k}]`)
   else if(g('edit'))details(t,false);else if(g('hide')){history.back();del(t)}}});
 addEventListener('popstate',closeShow);
 $('duo').addEventListener('click',duoClick);$('duo').addEventListener('change',e=>{const k=e.target.dataset.duo;if(!k)return;duo[k]=e.target.value;duo.more=6;duo.at={};saveDuo();drawDuo()});
-const cineTab=v=>{duo.on=v=='d';tkOn=v=='k';drawDuo();drawTickets();if(duo.on)loadOthers()};$('cF').onclick=()=>cineTab('f');$('cD').onclick=()=>cineTab('d');$('cT2').onclick=()=>cineTab('k');
+const cineTab=v=>{duo.on=v=='d';tkOn=v=='k';drawDuo();drawTickets();if(duo.on)loadOthers();if(tkOn)loadTickets()};$('cF').onclick=()=>cineTab('f');$('cD').onclick=()=>cineTab('d');$('cT2').onclick=()=>cineTab('k');
 function openAdd(){if(!conf)return settings();$('min').value=String(list?.settings?.min??6);if(!busy){say('');$('res').innerHTML=''}$('a').showModal()}
 $('add').onclick=()=>openAdd();$('sq').oninput=drawShows;$('tM').onclick=()=>go('m');$('tS').onclick=()=>go('s');$('tC').onclick=()=>go('c');
 $('files').onchange=e=>{const f=[...e.target.files];if(f.length)run(f,'')};
