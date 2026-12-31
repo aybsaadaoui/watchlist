@@ -68,6 +68,9 @@ dialog::backdrop{background:#120105cc}
 .h1{display:flex;align-items:center;justify-content:space-between}.h1 button{background:none;padding-inline:8px;font-weight:600;color:var(--soft)}
 .note{background:var(--lift);border-radius:12px;padding:12px 16px;margin-bottom:12px;display:flex;gap:12px;align-items:center;justify-content:space-between}
 ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);border-radius:6px;padding:2px 6px;overflow-wrap:anywhere;font-size:14px}
+/* your rating */
+.rate{display:flex;align-items:center;justify-content:space-between;min-height:44px}.rate button{background:none;color:var(--soft);font-weight:600;padding-inline:8px 0}
+.stars{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));max-width:440px;margin-inline:-3px}.stars button{background:none;padding:0;display:grid;place-items:center;border-radius:6px;-webkit-tap-highlight-color:transparent}.stars svg{width:min(100%,32px);fill:none;stroke:var(--soft);stroke-width:1.4;stroke-linejoin:round}.stars .on svg{fill:#f5c518;stroke:#f5c518}
 /* page of one series */
 #page .h1 button{padding-inline:0 12px}#page .hero{display:flex;gap:16px;margin-bottom:16px}#page .hero>:first-child:not(:last-child){flex:0 0 120px}#page .hero .art{border-radius:8px}#page h1{font-size:40px;padding:0 0 8px}
 .next{background:var(--paper);color:var(--dark);border-radius:14px;padding:16px;margin-top:16px;display:grid;gap:8px}.next button{background:var(--dark);color:var(--paper)}.next .hot{background:var(--hot);color:#250309}.clip{display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;font-size:14px}
@@ -108,4 +111,4 @@ ol{margin:0;padding-left:22px;display:grid;gap:10px}code{background:var(--deep);
 <dialog id="d" aria-label="Details"><div class="pad" id="dB"></div></dialog>
 <dialog id="c" aria-label="Settings"><div class="pad" id="cB"></div></dialog>
 <div id="toast" role="status" hidden><span></span><button>Undo</button></div>
-<script type="module" src="app.js?v=9"></script></body></html>
+<script type="module" src="app.js?v=10"></script></body></html>

@@ -1,4 +1,4 @@
-import{parse}from'./parse.mjs?v=9';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=9';
+import{parse}from'./parse.mjs?v=10';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=10';
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
@@ -35,6 +35,12 @@ async function save(t){if(!conf){settings();return false}const{id,...body}=t.fee
 async function del(t){if(t.feed){const o=list?.titles[t.src];if(await save({...t,hidden:true})){if(o)queue('t',t.src,null);toast('Hidden '+t.title,()=>{save({...t,hidden:false});if(o)queue('t',t.src,o)})}return}if(!conf)return settings();queue('t',t.id,null);toast('Deleted '+t.title,()=>save(t))}
 const find=t=>all.find(x=>same(x,t));
 async function seen(t){const old={...t},n={...t,status:t.status=='watched'?'want':'watched',watchedAt:t.status=='watched'?null:Date.now()};if(await save(n))toast(n.status=='watched'?'Marked '+t.title+' as watched':t.title+' is back on your list',()=>save(old))}
+
+// a movie that gets a rating has been watched. In the Edit form an unchanged rating changes nothing, so "Watch again" keeps working
+function rated(t,v){const n={...t};if(!v)delete n.mine;else if(v!=t.mine){n.mine=v;if(t.status!='watched'){n.status='watched';n.watchedAt=Date.now()}}return n}
+const STAR='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.6l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.2 1.2-6.5L2.5 9.5l6.6-.9z"/></svg>';
+const stars=t=>`<div><div class="rate"><p id="xN" role="status">${t.mine?`Your rating: <b>${esc(t.mine)}</b>`:'Rate it, and it goes to Watched'}</p>${t.mine?'<button data-star="0">Remove</button>':''}</div><div class="stars" role="group" aria-label="Your rating">${[1,2,3,4,5,6,7,8,9,10].map(i=>`<button data-star="${i}" class="${i<=(t.mine||0)?'on':''}" aria-pressed="${i==t.mine}" aria-label="${i} out of 10">${STAR}</button>`).join('')}</div></div>`;
+async function rateIt(t,v){const old={...t},n=rated({...t,mine:0},v);if(await save(n))toast(!v?'Rating removed from '+t.title:`You rated ${t.title} ${v}`+(n.status!=t.status?'. Moved to Watched':''),()=>save(old))}
 
 /* movies */
 function opts(sel,vals,first){const v=sel.value;sel.innerHTML=`<option value="">${first}</option>`+vals.map(x=>`<option>${esc(x)}</option>`).join('');sel.value=vals.includes(v)?v:''}
@@ -134,15 +140,15 @@ function details(t,edit){
  $('dB').innerHTML=edit?`<div class="top"><h2>${isNew?'Add by hand':'Edit'}</h2><button data-x>Close</button></div>
  <label for="eK">Type<select id="eK"><option value="movie">Movie</option><option value="series">Series</option></select></label>${f('eT','Title',t.title)}
  <div class="two">${f('eY','Year',t.year,'inputmode="numeric"')}${f('eR','IMDb rating',t.rating,'inputmode="decimal"')}${f('eM','Minutes',t.runtime,'inputmode="numeric"')}${f('eW','Where to watch',t.where)}${m?f('eO','Your rating, 1 to 10',t.mine,'inputmode="numeric"'):''}${f('eS','Next season',t.s||1,'inputmode="numeric"')}${f('eE','Next episode',t.e||1,'inputmode="numeric"')}</div>${f('eG','Genres, separated by commas',g)}<button class="hot" id="eSave">Save</button>`
- :`<div class="top"><h2>${esc(t.title)}</h2><button data-x>Close</button></div><div class="hero"><div>${art(t)}</div><div>${t.feed?`<p><b>${done(t)} of ${tot(t)}</b> episodes watched</p><p class="soft">${nx(t)?'Next up: '+code(t):'Up to date'}</p>`:`<p style="font:400 52px/1 'League Gothic',Impact,sans-serif">${rate(t)}</p><p class="soft small">${t.rating?t.verified?'IMDb':'IMDb, approximate':'No rating yet'}</p>${t.mine?`<p><b>You rated it ${esc(t.mine)}</b></p>`:''}`}<p style="margin-top:8px">${esc([t.year,hm(t.runtime)].filter(Boolean).join(', '))}</p><p class="soft">${esc(g)}</p><p>${esc(t.where)}</p></div></div><p>${esc(t.summary)}</p>
+ :`<div class="top"><h2>${esc(t.title)}</h2><button data-x>Close</button></div><div class="hero"><div>${art(t)}</div><div>${t.feed?`<p><b>${done(t)} of ${tot(t)}</b> episodes watched</p><p class="soft">${nx(t)?'Next up: '+code(t):'Up to date'}</p>`:`<p style="font:400 52px/1 'League Gothic',Impact,sans-serif">${rate(t)}</p><p class="soft small">${t.rating?t.verified?'IMDb':'IMDb, approximate':'No rating yet'}</p>`}<p style="margin-top:8px">${esc([t.year,hm(t.runtime)].filter(Boolean).join(', '))}</p><p class="soft">${esc(g)}</p><p>${esc(t.where)}</p></div></div>${m?stars(t):''}<p>${esc(t.summary)}</p>
  <div class="row">${m?`<button class="hot" id="xS">${t.status=='watched'?'Watch again':'Watched'}</button>`:nx(t)&&!(nx(t).air>today())?`<button class="hot" id="xS">Watched ${code(t)}</button>`:''}${!t.feed?`<button id="xL">Look up again</button><button id="xF">Wrong title?</button>`:''}</div>
  <div class="row">${t.feed?'':'<button id="xE">Edit</button>'}<button id="xD">${t.feed?'Hide show':'Delete'}</button></div><p id="xM" role="status" class="small soft"></p><p><a href="${imdb(t)}" target="_blank" rel="noopener">Open on IMDb</a></p>`;
  const D=$('d');if(!D.open)D.showModal();D.scrollTop=0;
  if(edit){$('eK').value=t.kind;$('eSave').onclick=async()=>{const ti=$('eT').value.trim();if(!ti){$('eT').focus();return}const r=num(String($('eR').value).replace(',','.'),.1,10);
   const n={status:'want',added:Date.now(),summary:'',...t,asis:true,kind:$('eK').value,title:ti,year:num($('eY').value,1880,2100),rating:r,verified:r!=null&&(r!=t.rating||!!t.verified),runtime:num($('eM').value,1,900),where:$('eW').value.trim(),genres:$('eG').value.split(',').map(s=>s.trim()).filter(Boolean),s:num($('eS').value,1,99)||1,e:num($('eE').value,1,9999)||1};
-  if($('eO')){const o=num($('eO').value,1,10);if(o)n.mine=Math.round(o);else delete n.mine}
-  if(isNew){if(find(n)){toast(ti+' is already on your list');return}n.id=newId(n,i=>all.some(x=>x.id==i))}if(await save(n)){D.close();if(isNew)go(n.kind=='movie'?'m':'s');toast('Saved '+ti)}}}
- else{if($('xS'))$('xS').onclick=()=>{D.close();m?seen(t):step(t)};if($('xE'))$('xE').onclick=()=>details(t,true);$('xD').onclick=()=>{D.close();del(t)};if($('xF'))$('xF').onclick=()=>fix(t);
+  if($('eO')){const o=num($('eO').value,1,10);Object.assign(n,rated({...n,mine:t.mine},o&&Math.round(o)));if(!o)delete n.mine}
+  if(isNew){if(find(n)){toast(ti+' is already on your list');return}n.id=newId(n,i=>all.some(x=>x.id==i))}if(await save(n)){D.close();if(isNew)go(n.kind=='movie'?'m':'s');toast('Saved '+ti+(m&&n.status=='watched'&&t.status!='watched'?'. Moved to Watched':''))}}}
+ else{for(const b of $('dB').querySelectorAll('[data-star]'))b.onclick=async()=>{const u=all.find(x=>x.id==t.id)||t,v=+b.dataset.star,y=D.scrollTop;await rateIt(u,v);if(!D.open)return;details(all.find(x=>x.id==t.id)||u);D.scrollTop=y;$('dB').querySelector(`.stars [data-star="${v||1}"]`)?.focus({preventScroll:true})};if($('xS'))$('xS').onclick=()=>{D.close();m?seen(t):step(t)};if($('xE'))$('xE').onclick=()=>details(t,true);$('xD').onclick=()=>{D.close();del(t)};if($('xF'))$('xF').onclick=()=>fix(t);
   if($('xL'))$('xL').onclick=async e=>{e.target.disabled=true;$('xM').textContent='Looking it up…';try{const r=await info(t,key()),c=merge(all.find(x=>x.id==t.id)||t,r,true);if(!r&&key()){fix(t,{note:'Nothing found under this title.'});return}if(r)await save(c);if(D.open)details(c);toast(!key()?'Add your OMDb key in Settings to get IMDb ratings':r?.rating?'Updated '+t.title:'No IMDb rating found')}catch(x){$('xM').textContent=err(x);e.target.disabled=false}}}}
 
 /* picking the right title by hand */
