@@ -1,6 +1,6 @@
 // Opens the app without a connection: the network first, the last copy otherwise. Never touches GitHub or OMDb calls.
-const C='watchlist-27';
-self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll([new Request('./',{cache:'reload'}),'app.js?v=27','parse.mjs?v=27','lookup.mjs?v=27','icon-192.png'])))});
+const C='watchlist-28';
+self.addEventListener('install',e=>{self.skipWaiting();e.waitUntil(caches.open(C).then(c=>c.addAll([new Request('./',{cache:'reload'}),'app.js?v=28','parse.mjs?v=28','lookup.mjs?v=28','icon-192.png'])))});
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(l=>Promise.all(l.filter(k=>k!=C&&k.startsWith('watchlist-')).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!='GET'||new URL(r.url).origin!=location.origin)return;
  // the page itself is always checked with the server: GitHub lets phones keep it for 10 minutes
