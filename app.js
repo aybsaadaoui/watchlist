@@ -1,4 +1,4 @@
-import{parse}from'./parse.mjs?v=21';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=21';
+import{parse}from'./parse.mjs?v=22';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=22';
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
@@ -15,12 +15,12 @@ const best=(a,b)=>(b.rating||0)-(a.rating||0)||(b.added||0)-(a.added||0);
 function toast(m,undo){clearTimeout(tT);const e=$('toast'),b=e.lastChild;e.firstChild.textContent=m;b.hidden=!undo;b.onclick=()=>{e.hidden=true;undo()};e.hidden=false;tT=setTimeout(()=>e.hidden=true,6000)}
 /* storage: list.json in the private repository. Changes wait on this phone until GitHub has them */
 const J=(k,d)=>{try{return JSON.parse(localStorage.getItem('wl-'+k))??d}catch{return d}},K=(k,v)=>{try{localStorage.setItem('wl-'+k,JSON.stringify(v))}catch{}};
-let conf=J('conf',null),list=J('list',null),pend=J('pend',{t:{},s:{},i:{}}),synced='',checked='',timer,sending=null,sent=0,quiet=false;
+let conf=J('conf',null),list=J('list',null),pend={t:{},s:{},i:{},k:{},...J('pend',{})},synced='',checked='',timer,sending=null,sent=0,quiet=false;
 const b64=s=>{let o='';for(const x of new TextEncoder().encode(s))o+=String.fromCharCode(x);return btoa(o)},un64=s=>new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\s/g,'')),c=>c.charCodeAt()));
 // a second person has a list of their own in the same repository, without MyEpisodes
 const WHO=/^[a-z0-9][a-z0-9-]{0,29}$/,home=()=>conf?.who?`/contents/people/${conf.who}/`:'/contents/';
 async function gh(path,o={},raw){const r=await fetch(`https://api.github.com/repos/${conf.repo}${path}`,{cache:'no-store',...o,headers:{Authorization:'Bearer '+conf.token,Accept:raw?'application/vnd.github.raw+json':'application/vnd.github+json'}});if(!r.ok)throw Object.assign(new Error('GitHub '+r.status),{status:r.status});return r.status==204?null:r.json()}
-function apply(l){l.titles||={};l.settings||={};l.inbox=(l.inbox||[]).filter(x=>!pend.i[x.id]);for(const[k,v]of Object.entries(pend.t))v?l.titles[k]=v:delete l.titles[k];Object.assign(l.settings,pend.s);return l}
+function apply(l){l.titles||={};l.settings||={};l.inbox=(l.inbox||[]).filter(x=>!pend.i[x.id]);for(const[k,v]of Object.entries(pend.t))v?l.titles[k]=v:delete l.titles[k];Object.assign(l.settings,pend.s);for(const[k,v]of Object.entries(pend.k)){l.tickets||={};if(v)l.tickets[k]=v;else delete l.tickets[k]}return l}
 function use(){if(!list)return;docs=Object.entries(list.titles).map(([id,d])=>({...d,id})).filter(d=>d.title||d.id.startsWith('me-'));ready=true;mix();draw()}
 function queue(kind,k,v,soon){pend[kind][k]=v;K('pend',pend);list=apply(list||{});K('list',list);use();clearTimeout(timer);timer=setTimeout(flush,soon?0:6500)}
 const waiting=()=>Object.values(pend).some(o=>Object.keys(o).length);
@@ -132,7 +132,7 @@ function drawPage(){
  ${v?.eps.length?'':`<p class="soft" role="status">${esc(v?'TVmaze has no episode list for this title.':pg.msg)}</p>`}${[...new Set(eps.map(e=>e.s))].map(block).join('')}
  <div class="row" style="margin-top:24px"><a class="btn" href="${imdb({...t,imdb:t.imdb||v?.imdb})}" target="_blank" rel="noopener">Open on IMDb</a>${t.feed?'':'<button data-edit>Edit or fix</button>'}<button data-hide>${t.feed?'Hide show':'Delete'}</button></div>`}
 function drawInbox(){const l=list?.inbox||[],n=lost().length;$('inbox').innerHTML=(n&&key()?`<div class="note"><span class="small">${n==1?'1 title wasn’t':n+' titles weren’t'} found on IMDb.</span><button class="hot" data-fixall style="flex:none">Fix</button></div>`:'')+l.map(x=>`<div class="note"><span class="small">${x.why=='low'?`<b>${esc(x.item.title)}</b> is rated ${esc(x.item.rating)}, below your minimum.`:`No title found in what you shared: “${esc((x.text||'').slice(0,60))}”`}</span><span style="display:flex;gap:6px;flex:none">${x.why=='low'?`<button class="hot" data-keep="${esc(x.id)}">Add</button>`:`<button class="hot" data-find="${esc(x.id)}">Find it</button>`}<button data-drop="${esc(x.id)}">Dismiss</button></span></div>`).join('')}
-function draw(){drawInbox();const w=ms().filter(t=>t.status!='watched');opts($('fWhere'),[...new Set(w.map(t=>t.where).filter(Boolean))].sort(),'Service');opts($('fGenre'),[...new Set(w.flatMap(t=>t.genres||[]))].sort(),'Genre');drawPick();drawWall();drawShows();drawPage();drawCine();drawDuo()}
+function draw(){drawInbox();const w=ms().filter(t=>t.status!='watched');opts($('fWhere'),[...new Set(w.map(t=>t.where).filter(Boolean))].sort(),'Service');opts($('fGenre'),[...new Set(w.flatMap(t=>t.genres||[]))].sort(),'Genre');drawPick();drawWall();drawShows();drawPage();drawCine();drawDuo();drawTickets()}
 function go(t){tab=t;pg=null;touched=false;$('movies').hidden=t!='m';$('cinema').hidden=t!='c';drawPage();drawShows(true);$('tM').setAttribute('aria-pressed',t=='m');$('tS').setAttribute('aria-pressed',t=='s');$('tC').setAttribute('aria-pressed',t=='c');scrollTo(0,0)}
 
 /* cinema: cinema.json is written every night by the robot (cinema.py) */
@@ -160,6 +160,24 @@ function filmPage(id){
  if($('xO'))$('xO').onclick=()=>{const u=mine(f);if(u)details(u)};if($('xA'))$('xA').onclick=async()=>{await want(id);if(D.open)filmPage(id)};
  for(const b of $('dB').querySelectorAll('[data-star]'))b.onclick=async()=>{const v=+b.dataset.star,u=mine(f);if(!ready||!conf)return;if(u)await rateIt(u,v);else{const k=await store(film(f)),n=k&&all.find(x=>x.id==k);if(!n)return;if(await save(rated(n,v)))toast(`You rated ${f.title} ${v}. Added to Watched`,()=>queue('t',k,null))}if(D.open){filmPage(id);$('dB').querySelector(`.stars [data-star="${v||1}"]`)?.focus({preventScroll:true})}}}
 
+/* tickets: codes bought in advance. They stay in this person's own list */
+const TK=['Pathé','UGC'];let tkOn=false;
+const tickets=()=>Object.entries(list?.tickets||{}).map(([id,t])=>({...t,id})),gone=t=>!!t.until&&t.until<today(),plain=c=>String(c).replace(/\s/g,'').toUpperCase();
+function drawTickets(){if(!tkOn)return;const all=tickets(),live=all.filter(t=>!t.used&&!gone(t)).sort((a,b)=>(a.until||'9').localeCompare(b.until||'9')||a.added-b.added),off=all.filter(t=>t.used||gone(t)).sort((a,b)=>(b.used||0)-(a.used||0));
+ $('tkN').innerHTML=TK.map(k=>`<div class="left"><b>${live.filter(t=>t.type==k).length}</b>${k} left</div>`).join('');
+ const until=t=>{if(!t.until)return'';if(gone(t))return'Expired '+day(t.until);const n=Math.round((Date.parse(t.until)-Date.parse(today()))/864e5);return'Valid until '+day(t.until)+(n>30?'':n?`, <b>${n} day${n>1?'s':''} left</b>`:', <b>last day</b>')};
+ const row=t=>`<div class="tk ${t.used||gone(t)?'off':''}" data-tk="${esc(t.id)}"><code>${esc(t.code)}</code>${t.until||t.used?`<p class="small soft">${[t.used?'Used '+esc(new Date(t.used).toLocaleDateString(undefined,{day:'numeric',month:'short',year:'numeric'})):'',t.used?'':until(t)].filter(Boolean).join(', ')}</p>`:''}<div class="row">${t.used?'<button data-tkuse>Not used</button>':`<button class="hot" data-tkcopy>Copy</button>${gone(t)?'':'<button data-tkuse>Used</button>'}`}<button data-tkdel>Delete</button></div></div>`;
+ const was=$('tkL').querySelector('details')?.open;
+ $('tkL').innerHTML=TK.map(k=>{const l=live.filter(t=>t.type==k);return l.length?`<h2 style="margin:28px 0 12px">${k}</h2>${l.map(row).join('')}`:''}).join('')+(off.length?`<details ${was?'open':''}><summary>${off.length} used or expired</summary>${TK.map(k=>{const l=off.filter(t=>t.type==k);return l.length?`<h3 style="margin:12px 0 8px">${k}</h3>${l.map(row).join('')}`:''}).join('')}</details>`:'')||`<p class="soft" style="margin-top:20px">${ready?'No tickets yet. Tap “Add tickets” and paste the codes.':conf?'Loading…':'Connect your list to get started.'}</p>`}
+function addTickets(){if(!conf)return settings();const say=m=>$('tkM').textContent=m;if(!ready)return say('Your list hasn’t loaded yet. Try again in a moment.');
+ const type=$('tkT').value,until=/^20\d\d-\d\d-\d\d$/.test($('tkU').value)?$('tkU').value:'',codes=$('tkC').value.split('\n').map(x=>x.trim().slice(0,200)).filter(Boolean);if(!codes.length){$('tkC').focus();return}
+ if(until&&until<today())return say('That date has passed.');const have=new Set(tickets().filter(t=>t.type==type).map(t=>plain(t.code))),now=Date.now();let n=0,twice=0;
+ for(const code of codes){if(have.has(plain(code))){twice++;continue}have.add(plain(code));queue('k','tk-'+(now+n).toString(36)+Math.random().toString(36).slice(2,6),{type,code,until,added:now+n,used:null});n++}
+ if(n)$('tkC').value=$('tkU').value='';say((n?`Added ${n} ${type} ticket${n>1?'s':''}.`:'Nothing added.')+(twice?` ${twice} ${twice>1?'were':'was'} already there.`:''))}
+$('tkA').onclick=addTickets;$('tkL').addEventListener('click',async e=>{const b=e.target.closest('button'),t=b&&tickets().find(t=>t.id==b.closest('[data-tk]')?.dataset.tk);if(!t)return;const{id,...v}=t,put=x=>queue('k',id,x);
+ if(b.dataset.tkcopy!=null)try{await navigator.clipboard.writeText(t.code);toast('Copied '+t.type+' ticket')}catch{toast('It couldn’t be copied. Hold your finger on the code instead')}
+ else if(b.dataset.tkuse!=null){put({...v,used:v.used?null:Date.now()});toast(v.used?'Back with the unused tickets':t.type+' ticket used',()=>put(v))}else if(b.dataset.tkdel!=null){put(null);toast('Deleted '+t.type+' ticket',()=>put(v))}});
+
 /* together: two films in the same cinema that start and end within GAP minutes of each other. times.json is written by cinema.py too */
 const GAP=30;let times=J('times',null),others=J('others',[]),timesMsg='Loading the times…',duo={on:false,a:'',b:'',day:'',more:6,at:{},...J('duo',{})};
 const anyFilm=id=>cine?.films[id]||times?.films[id],saveDuo=()=>K('duo',{room:duo.room,lang:duo.lang,who:duo.who});
@@ -183,7 +201,7 @@ const dayName=d=>d==dayN(0)?'Today':d==dayN(1)?'Tomorrow':new Date(d+'T12:00').t
 const roomName=r=>r?r.c+' '+r.n:'';
 let plans={};
 function drawDuo(){
- $('films').hidden=duo.on;$('duo').hidden=!duo.on;$('cF').setAttribute('aria-pressed',!duo.on);$('cD').setAttribute('aria-pressed',duo.on);if(!duo.on)return;
+ $('films').hidden=duo.on||tkOn;$('duo').hidden=!duo.on;$('tick').hidden=!tkOn;$('cF').setAttribute('aria-pressed',!duo.on&&!tkOn);$('cT2').setAttribute('aria-pressed',tkOn);$('cD').setAttribute('aria-pressed',duo.on);if(!duo.on)return;
  if(!times){$('duo').innerHTML=`<p class="empty soft" role="status">${esc(conf?timesMsg:'Connect your list to get started.')}</p>`;return}
  const o=them(),now=stamp(new Date),T0=dayN(0),T1=dayN(1),days=[...new Set([T0,T1,...Object.values(times.shows).flatMap(r=>Object.values(r).flatMap(l=>l.map(s=>s.slice(0,10))))])].filter(d=>d>=T0).sort(),day=days.includes(duo.day)?duo.day:T0,R=Object.entries(times.rooms).sort((a,b)=>roomName(a[1]).localeCompare(roomName(b[1])));if(!times.rooms[duo.room])duo.room=R[0]?.[0];
  const room=duo.room,A=offer(room,day,now,ms(),o.l),B=offer(room,day,now,o.l,ms());if(!A.some(x=>x.id==duo.a))duo.a='';if(!B.some(x=>x.id==duo.b))duo.b='';
@@ -376,7 +394,7 @@ document.addEventListener('click',e=>{const g=k=>e.target.closest(`[data-${k}]`)
   else if(g('edit'))details(t,false);else if(g('hide')){history.back();del(t)}}});
 addEventListener('popstate',closeShow);
 $('duo').addEventListener('click',duoClick);$('duo').addEventListener('change',e=>{const k=e.target.dataset.duo;if(!k)return;duo[k]=e.target.value;duo.more=6;duo.at={};saveDuo();drawDuo()});
-$('cF').onclick=()=>{duo.on=false;drawDuo()};$('cD').onclick=()=>{duo.on=true;drawDuo();loadOthers()};
+const cineTab=v=>{duo.on=v=='d';tkOn=v=='k';drawDuo();drawTickets();if(duo.on)loadOthers()};$('cF').onclick=()=>cineTab('f');$('cD').onclick=()=>cineTab('d');$('cT2').onclick=()=>cineTab('k');
 function openAdd(){if(!conf)return settings();$('min').value=String(list?.settings?.min??6);if(!busy){say('');$('res').innerHTML=''}$('a').showModal()}
 $('add').onclick=()=>openAdd();$('sq').oninput=drawShows;$('tM').onclick=()=>go('m');$('tS').onclick=()=>go('s');$('tC').onclick=()=>go('c');
 $('files').onchange=e=>{const f=[...e.target.files];if(f.length)run(f,'')};
