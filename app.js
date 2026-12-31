@@ -1,4 +1,4 @@
-import{parse}from'./parse.mjs?v=26';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=26';
+import{parse}from'./parse.mjs?v=27';import{details as info,search,merge,same,newId,norm,score}from'./lookup.mjs?v=27';
 
 const $=i=>document.getElementById(i),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';');
 const num=(v,a,b)=>{v=parseFloat(v);return v>=a&&v<=b?v:null},str=(v,n)=>typeof v=='string'?v.trim().slice(0,n):'';
@@ -423,4 +423,10 @@ pics=J('pics',{});if(list)list=apply(list);const s0=J('shows',null);if(s0)shows(
 if(!conf)failed='Connect your list to get started.';if(list&&conf)use();else draw();
 if(conf)load();else settings();
 let last=Date.now();document.addEventListener('visibilitychange',()=>{if(document.hidden)flush();else if(Date.now()-last>60000){last=Date.now();if(!pg)touched=false;load()}});addEventListener('online',load);
+/* a new version: looked for when the app opens or comes back, and loaded at once unless something is open or being typed */
+const version=+(import.meta.url.match(/v=(\d+)/)||[])[1]||0;let looked=0;
+async function update(){if(!version||document.hidden||Date.now()-looked<15000)return;looked=Date.now();try{const r=await fetch('./',{cache:'no-cache'}),v=r.ok?+((await r.text()).match(/app\.js\?v=(\d+)/)||[])[1]:0;if(!(v>version))return;
+ if(busy||pg||document.querySelector('dialog[open]')||[...document.querySelectorAll('input:not([type=date]):not([type=file]),textarea')].some(x=>x.value.trim()&&(x.offsetParent||x.id=='tkC'||x.id=='txt'))||sessionStorage.getItem('wl-new')==v){looked=0;return}
+ sessionStorage.setItem('wl-new',v);location.reload()}catch{}}
+update();document.addEventListener('visibilitychange',update);
 if('serviceWorker'in navigator&&location.protocol=='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
